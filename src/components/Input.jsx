@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { CORES } from "../constantes/tema";
+import { CORES } from "../constants/tema";
 
 export function Input({
   etiqueta,

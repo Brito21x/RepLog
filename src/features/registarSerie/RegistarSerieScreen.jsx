@@ -16,8 +16,8 @@ import { Botao } from "../../components/Botao";
 import { Cabecalho } from "../../components/Cabecalho";
 import { Input } from "../../components/Input";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
-import { CORES, SOMBRAS } from "../../constantes/tema";
-import { formatarDataHora } from "../../utilitarios/formatarData";
+import { CORES, SOMBRAS } from "../../constants/tema";
+import { formatarDataHora } from "../../utils/formatarData";
 import { useRegistarSerie } from "./useRegistarSerie";
 
 export default function RegistarSerieScreen() {

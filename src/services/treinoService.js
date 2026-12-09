@@ -9,7 +9,7 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { AppState } from "react-native";
-import { formatarDataHora } from "../utilitarios/formatarData";
+import { formatarDataHora } from "../utils/formatarData";
 import { auth, db } from "./firebaseConfig";
 
 const CATEGORIAS = ["push", "pull", "legs", "upper", "partilhados"];

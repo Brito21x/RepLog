@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { CORES, SOMBRAS } from "../constantes/tema";
+import { CORES, SOMBRAS } from "../constants/tema";
 
 export function ModalConfirmacao({
   visivel,

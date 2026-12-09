@@ -1,11 +1,16 @@
 import { useState } from "react";
 import { Alert } from "react-native";
-import { entrarComEmail, traduzirErroAuth } from "../../services/authService";
+import {
+  entrarComEmail,
+  entrarComGoogleNativo,
+  traduzirErroAuth,
+} from "../../services/authService";
 
 export function useLogin() {
   const [email, setEmail] = useState("");
   const [palavraPasse, setPalavraPasse] = useState("");
   const [aAutenticar, setAAutenticar] = useState(false);
+  const [aAutenticarGoogle, setAAutenticarGoogle] = useState(false);
 
   const entrar = async () => {
     if (!email.trim() || !palavraPasse) {
@@ -26,12 +31,28 @@ export function useLogin() {
     }
   };
 
+  const entrarComGoogle = async () => {
+    try {
+      setAAutenticarGoogle(true);
+      await entrarComGoogleNativo();
+    } catch (erro) {
+      const mensagem = traduzirErroAuth(erro);
+      if (mensagem) {
+        Alert.alert("Erro no login Google", mensagem);
+      }
+    } finally {
+      setAAutenticarGoogle(false);
+    }
+  };
+
   return {
     email,
     setEmail,
     palavraPasse,
     setPalavraPasse,
     aAutenticar,
+    aAutenticarGoogle,
     entrar,
+    entrarComGoogle,
   };
 }

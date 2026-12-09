@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cabecalho } from "../../components/Cabecalho";
-import { CORES, SOMBRAS } from "../../constantes/tema";
+import { CORES, SOMBRAS } from "../../constants/tema";
 import { useListaExercicios } from "./useListaExercicios";
 
 export default function ListaExerciciosScreen() {

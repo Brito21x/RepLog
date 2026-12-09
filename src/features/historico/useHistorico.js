@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
-import { CORES } from "../../constantes/tema";
-import { PAINEIS_TREINO } from "../../constantes/treinos";
+import { CORES } from "../../constants/tema";
+import { PAINEIS_TREINO } from "../../constants/treinos";
 import { useAuth } from "../../context/AuthContext";
 import {
   apagarSerieTreino,
   subscreverSeriesUtilizador,
   traduzirErroFirestore,
 } from "../../services/treinoService";
-import { formatarChaveDia } from "../../utilitarios/formatarData";
+import { formatarChaveDia } from "../../utils/formatarData";
 
 export function useHistorico(categoriaInicial, maquinaInicial) {
   const { utilizador } = useAuth();

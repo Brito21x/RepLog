@@ -9,8 +9,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
-import { CORES, SOMBRAS } from "../../constantes/tema";
-import { PAINEIS_TREINO } from "../../constantes/treinos";
+import { CORES, SOMBRAS } from "../../constants/tema";
+import { PAINEIS_TREINO } from "../../constants/treinos";
 import { useEcraInicial } from "./useEcraInicial";
 
 export default function EcraInicialScreen() {
@@ -28,6 +28,7 @@ export default function EcraInicialScreen() {
   return (
     <SafeAreaView style={estilos.contentor}>
       <ScrollView
+        style={estilos.scroll}
         contentContainerStyle={estilos.conteudoScroll}
         showsVerticalScrollIndicator={false}
       >
@@ -128,25 +129,26 @@ export default function EcraInicialScreen() {
             })}
           </View>
 
-          <TouchableOpacity
-            style={estilos.botaoHistorico}
-            onPress={() => router.push("/historico")}
-            activeOpacity={0.85}
-          >
-            <View style={estilos.iconeHistoricoWrap}>
-              <Ionicons name="calendar-outline" size={22} color="#FFFFFF" />
-            </View>
-            <View style={estilos.historicoTextoWrap}>
-              <Text style={estilos.tituloHistorico}>Histórico Completo</Text>
-              <Text style={estilos.subtituloHistorico} numberOfLines={2}>
-                Consulta os teus treinos por data e hora
-              </Text>
-            </View>
-            <View style={estilos.setaHistoricoWrap}>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-            </View>
-          </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          style={estilos.botaoHistorico}
+          onPress={() => router.push("/historico")}
+          activeOpacity={0.85}
+        >
+          <View style={estilos.iconeHistoricoWrap}>
+            <Ionicons name="calendar-outline" size={22} color="#FFFFFF" />
+          </View>
+          <View style={estilos.historicoTextoWrap}>
+            <Text style={estilos.tituloHistorico}>Histórico Completo</Text>
+            <Text style={estilos.subtituloHistorico} numberOfLines={2}>
+              Consulta os teus treinos por data e hora
+            </Text>
+          </View>
+          <View style={estilos.setaHistoricoWrap}>
+            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+          </View>
+        </TouchableOpacity>
       </ScrollView>
 
       <ModalConfirmacao
@@ -167,32 +169,35 @@ const estilos = StyleSheet.create({
     flex: 1,
     backgroundColor: CORES.fundo,
   },
+  scroll: {
+    flex: 1,
+  },
   conteudoScroll: {
     flexGrow: 1,
+    justifyContent: "space-between",
     paddingHorizontal: 20,
     paddingTop: 14,
-    paddingBottom: 24,
+    paddingBottom: 20,
   },
   cabecalho: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: CORES.borda,
+    marginTop: 6,
+    marginBottom: 8,
   },
   cabecalhoInfo: {
     flex: 1,
     marginRight: 12,
   },
   textoData: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: "600",
     color: CORES.textoSecundario,
     textTransform: "capitalize",
   },
   saudacao: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: "800",
     color: CORES.textoPrincipal,
     marginTop: 2,
@@ -212,7 +217,6 @@ const estilos = StyleSheet.create({
   mioloCentrado: {
     flex: 1,
     justifyContent: "center",
-    paddingVertical: 16,
   },
   cabecalhoSeccao: {
     marginBottom: 16,
@@ -289,7 +293,7 @@ const estilos = StyleSheet.create({
     fontWeight: "600",
   },
   botaoHistorico: {
-    marginTop: 28,
+    marginTop: 8,
     backgroundColor: CORES.primaria,
     borderRadius: 20,
     paddingVertical: 16,

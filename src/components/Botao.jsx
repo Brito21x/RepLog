@@ -5,7 +5,7 @@ import {
   Text,
   TouchableOpacity,
 } from "react-native";
-import { CORES, SOMBRAS } from "../constantes/tema";
+import { CORES, SOMBRAS } from "../constants/tema";
 
 export function Botao({
   titulo,

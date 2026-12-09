@@ -5,23 +5,38 @@
     "scheme": "replog",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/logo.jpg",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "icon": "./assets/logo.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.app.replog",
       "adaptiveIcon": {
         "backgroundColor": "#16171A",
-        "foregroundImage": "./assets/logo.jpg"
+        "foregroundImage": "./assets/logo.png"
       }
-    },
-    "web": {
-      "favicon": "./assets/logo.jpg"
     },
     "plugins": [
       "expo-router",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      "expo-font",
+      "@react-native-google-signin/google-signin"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "1c8bc47d-a29e-47c3-8e56-2559fb93ad12"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/1c8bc47d-a29e-47c3-8e56-2559fb93ad12"
+    }
   }
 }

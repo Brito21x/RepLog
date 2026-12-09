@@ -3,7 +3,7 @@ import { Alert, Keyboard } from "react-native";
 import {
   obterExercicioPorId,
   obterPainelPorId,
-} from "../../constantes/treinos";
+} from "../../constants/treinos";
 import { useAuth } from "../../context/AuthContext";
 import {
   adicionarSerieTreino,
@@ -11,7 +11,7 @@ import {
   subscreverSeriesUtilizador,
   traduzirErroFirestore,
 } from "../../services/treinoService";
-import { eHoje } from "../../utilitarios/formatarData";
+import { eHoje } from "../../utils/formatarData";
 
 export function useRegistarSerie(categoria, exercicioId) {
   const { utilizador } = useAuth();

@@ -10,12 +10,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cabecalho } from "../../components/Cabecalho";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
-import { CORES, SOMBRAS } from "../../constantes/tema";
-import { obterPainelPorId } from "../../constantes/treinos";
+import { CORES, SOMBRAS } from "../../constants/tema";
+import { obterPainelPorId } from "../../constants/treinos";
 import {
   formatarDataHora,
   formatarEtiquetaDia,
-} from "../../utilitarios/formatarData";
+} from "../../utils/formatarData";
 import { useHistorico } from "./useHistorico";
 
 export default function HistoricoScreen() {

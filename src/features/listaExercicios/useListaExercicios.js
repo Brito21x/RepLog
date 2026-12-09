@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
-import { obterPainelPorId } from "../../constantes/treinos";
+import { obterPainelPorId } from "../../constants/treinos";
 import { useAuth } from "../../context/AuthContext";
 import {
   subscreverSeriesUtilizador,
   traduzirErroFirestore,
 } from "../../services/treinoService";
-import { eHoje } from "../../utilitarios/formatarData";
+import { eHoje } from "../../utils/formatarData";
 
 export function useListaExercicios(categoria) {
   const { utilizador } = useAuth();

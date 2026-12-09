@@ -1,18 +1,24 @@
-import { Stack, useRouter, useSegments } from "expo-router";
+import {
+  Stack,
+  useRootNavigationState,
+  useRouter,
+  useSegments,
+} from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { CORES } from "../constantes/tema";
+import { CORES } from "../constants/tema";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 
 function NavegadorRaiz() {
   const { utilizador, aCarregar } = useAuth();
   const segmentos = useSegments();
   const router = useRouter();
+  const estadoNavegacao = useRootNavigationState();
 
   useEffect(() => {
-    if (aCarregar) return;
+    if (aCarregar || !estadoNavegacao?.key) return;
 
     const emRotaAutenticacao =
       segmentos[0] === "login" || segmentos[0] === "registo";
@@ -22,7 +28,7 @@ function NavegadorRaiz() {
     } else if (utilizador && emRotaAutenticacao) {
       router.replace("/");
     }
-  }, [utilizador, aCarregar, segmentos, router]);
+  }, [utilizador, aCarregar, segmentos, router, estadoNavegacao?.key]);
 
   if (aCarregar) {
     return (

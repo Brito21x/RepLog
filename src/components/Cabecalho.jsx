@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { CORES, SOMBRAS } from "../constantes/tema";
+import { CORES, SOMBRAS } from "../constants/tema";
 
 export function Cabecalho({
   titulo,

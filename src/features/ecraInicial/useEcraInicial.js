@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
-import { PAINEIS_TREINO } from "../../constantes/treinos";
+import { PAINEIS_TREINO } from "../../constants/treinos";
 import { useAuth } from "../../context/AuthContext";
 import {
   subscreverSeriesUtilizador,
@@ -10,7 +10,7 @@ import {
   eHoje,
   formatarCabecalhoHoje,
   formatarHora,
-} from "../../utilitarios/formatarData";
+} from "../../utils/formatarData";
 
 export function useEcraInicial() {
   const { utilizador, terminarSessao } = useAuth();

@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Botao } from "../../components/Botao";
 import { Input } from "../../components/Input";
-import { CORES, SOMBRAS } from "../../constantes/tema";
+import { CORES, SOMBRAS } from "../../constants/tema";
 import { useRegisto } from "./useRegisto";
 
 export default function RegistoScreen() {
