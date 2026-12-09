@@ -18,6 +18,7 @@ export function formatarHora(dataEntrada) {
 }
 
 export function formatarDataHora(dataEntrada) {
+  if (!dataEntrada) return "";
   const data = paraData(dataEntrada);
   const dia = data.toLocaleDateString("pt-PT", {
     day: "2-digit",
@@ -29,6 +30,7 @@ export function formatarDataHora(dataEntrada) {
 }
 
 export function formatarChaveDia(dataEntrada) {
+  if (!dataEntrada) return "sem-data";
   const data = paraData(dataEntrada);
   const ano = data.getFullYear();
   const mes = String(data.getMonth() + 1).padStart(2, "0");
@@ -37,10 +39,12 @@ export function formatarChaveDia(dataEntrada) {
 }
 
 export function eHoje(dataEntrada) {
+  if (!dataEntrada) return false;
   return formatarChaveDia(dataEntrada) === formatarChaveDia(new Date());
 }
 
 export function formatarEtiquetaDia(chaveDia) {
+  if (chaveDia === "sem-data") return "Sem data";
   const chaveHoje = formatarChaveDia(new Date());
   const ontem = new Date();
   ontem.setDate(ontem.getDate() - 1);

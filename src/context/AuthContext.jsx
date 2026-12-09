@@ -27,7 +27,11 @@ export function AuthProvider({ children }) {
 
   const atualizarUtilizador = () => {
     if (auth.currentUser) {
-      setUtilizador({ ...auth.currentUser });
+      const copia = Object.assign(
+        Object.create(Object.getPrototypeOf(auth.currentUser)),
+        auth.currentUser
+      );
+      setUtilizador(copia);
     }
   };
 

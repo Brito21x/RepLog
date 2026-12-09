@@ -140,17 +140,23 @@ export default function HistoricoScreen() {
                           {painel.titulo}
                         </Text>
                       </View>
-                      <View style={estilos.linhaHora}>
-                        <Ionicons
-                          name="time-outline"
-                          size={13}
-                          color={CORES.textoSuave}
-                        />
-                        <Text style={estilos.textoHora}>
-                          {formatarDataHora(item.criadoEmMs || item.criadoEm)}
-                          {item.pendenteSincronizacao ? " • Pendente" : ""}
-                        </Text>
-                      </View>
+                      {item.dataHora ||
+                      item.criadoEmMs ||
+                      item.criadoEm ||
+                      item.pendenteSincronizacao ? (
+                        <View style={estilos.linhaHora}>
+                          <Ionicons
+                            name="time-outline"
+                            size={13}
+                            color={CORES.textoSuave}
+                          />
+                          <Text style={estilos.textoHora}>
+                            {item.dataHora ||
+                              formatarDataHora(item.criadoEmMs || item.criadoEm)}
+                            {item.pendenteSincronizacao ? " • Pendente" : ""}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
 
                     <View style={estilos.corpoCartao}>

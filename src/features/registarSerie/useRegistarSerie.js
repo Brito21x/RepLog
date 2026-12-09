@@ -99,14 +99,15 @@ export function useRegistarSerie(categoria, exercicioId) {
   };
 
   const guardarSerie = async () => {
+    if (!utilizador?.uid) return;
     Keyboard.dismiss();
-    const repsNumerico = parseInt(repeticoes, 10);
+    const repsNumerico = Number(repeticoes.trim());
     const cargaNumerica = parseFloat(carga.replace(",", ".")) || 0;
 
-    if (!repsNumerico || repsNumerico <= 0) {
+    if (!Number.isInteger(repsNumerico) || repsNumerico <= 0) {
       Alert.alert(
         "Repetições inválidas",
-        "Insere um número de repetições superior a 0."
+        "Insere um número inteiro de repetições superior a 0."
       );
       return;
     }
@@ -137,8 +138,9 @@ export function useRegistarSerie(categoria, exercicioId) {
   };
 
   const repetirSerie = async (item) => {
+    if (!utilizador?.uid) return;
     try {
-      await adicionarSerieTreino(utilizador.uid, {
+      const resultado = await adicionarSerieTreino(utilizador.uid, {
         categoria: painel.id,
         maquina: item.maquina,
         repeticoes: item.repeticoes,
@@ -146,6 +148,13 @@ export function useRegistarSerie(categoria, exercicioId) {
         nota: item.nota || "",
         partilhado: ePartilhado,
       });
+      if (resultado?.sincronizado) {
+        mostrarAviso(
+          `Série repetida: ${item.repeticoes} reps${item.carga > 0 ? ` • ${item.carga} kg` : ""}`
+        );
+      } else {
+        mostrarAviso("Guardada no telemóvel (sem internet)");
+      }
     } catch (erro) {
       Alert.alert("Erro", traduzirErroFirestore(erro));
     }
@@ -153,17 +162,21 @@ export function useRegistarSerie(categoria, exercicioId) {
 
   const pedirRemocao = (item) => setSerieParaApagar(item);
   const cancelarRemocao = () => setSerieParaApagar(null);
-  const confirmarRemocao = () => {
-    if (!serieParaApagar) return;
+  const confirmarRemocao = async () => {
+    if (!serieParaApagar || !utilizador?.uid) return;
     const alvo = serieParaApagar;
     setSerieParaApagar(null);
-    apagarSerieTreino(
-      utilizador.uid,
-      alvo.id,
-      alvo.colecaoPasta ||
-        (alvo.partilhado ? "partilhados" : alvo.categoria || painel.id),
-      alvo.maquinaId || alvo.maquina
-    );
+    try {
+      await apagarSerieTreino(
+        utilizador.uid,
+        alvo.id,
+        alvo.colecaoPasta ||
+          (alvo.partilhado ? "partilhados" : alvo.categoria || painel.id),
+        alvo.maquinaId || alvo.maquina
+      );
+    } catch (erro) {
+      Alert.alert("Erro ao apagar", traduzirErroFirestore(erro));
+    }
   };
 
   return {

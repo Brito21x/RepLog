@@ -255,24 +255,33 @@ export function subscreverSeriesUtilizador(
 
   const seriesPorMaquina = new Map();
   const subscricoesMaquinas = new Map();
-  let jaRecebeuNuvem = false;
+  const categoriasRecebidas = new Set();
+  let versaoEmissao = 0;
 
   const emitirCombinado = async () => {
+    const versaoAtual = ++versaoEmissao;
     const pendentes = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+    if (versaoAtual !== versaoEmissao) return;
+
     let itensNuvem = [];
 
-    if (jaRecebeuNuvem) {
+    if (categoriasRecebidas.size > 0) {
       for (const lista of seriesPorMaquina.values()) {
         itensNuvem.push(...lista);
       }
-      await gravarJsonStorage(chaveCacheLocal(utilizadorId), itensNuvem);
+      if (categoriasRecebidas.size >= CATEGORIAS.length) {
+        await gravarJsonStorage(chaveCacheLocal(utilizadorId), itensNuvem);
+      }
     } else {
       itensNuvem = await lerJsonStorage(chaveCacheLocal(utilizadorId), []);
     }
 
+    if (versaoAtual !== versaoEmissao) return;
+
     const timestampsNuvem = new Set(itensNuvem.map((i) => i.criadoEmMs));
     const otimistasAtivos = [];
     for (const [tempId, opt] of seriesOtimistas.entries()) {
+      if (opt.utilizadorId !== utilizadorId) continue;
       if (timestampsNuvem.has(opt.criadoEmMs)) {
         seriesOtimistas.delete(tempId);
       } else {
@@ -313,7 +322,7 @@ export function subscreverSeriesUtilizador(
     return onSnapshot(
       catRef,
       (catSnapshot) => {
-        jaRecebeuNuvem = true;
+        categoriasRecebidas.add(categoria);
         const chavesAtuais = new Set();
 
         catSnapshot.docs.forEach((maquinaDoc) => {
@@ -410,6 +419,7 @@ export async function adicionarSerieTreino(
   const tempId = `otimista_${agoraMs}_${Math.random().toString(36).slice(2, 6)}`;
   seriesOtimistas.set(tempId, {
     id: tempId,
+    utilizadorId,
     ...serie,
     pendenteSincronizacao: false,
   });
@@ -425,7 +435,7 @@ export async function adicionarSerieTreino(
         seriesOtimistas.delete(tempId);
         notificarOuvintesLocais();
       }
-    }, 1500);
+    }, 15000);
     return { id, sincronizado: true };
   } catch (erro) {
     seriesOtimistas.delete(tempId);
@@ -458,6 +468,12 @@ export async function apagarSerieTreino(
 ) {
   if (!utilizadorId || !serieId) return;
 
+  if (String(serieId).startsWith("otimista_")) {
+    seriesOtimistas.delete(serieId);
+    notificarOuvintesLocais();
+    return;
+  }
+
   if (String(serieId).startsWith("local_")) {
     const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
     const novaFila = filaAtual.filter((item) => item.id !== serieId);
@@ -465,6 +481,8 @@ export async function apagarSerieTreino(
     notificarOuvintesLocais();
     return;
   }
+
+  if (!colecaoOuCategoria || !maquinaOuId) return;
 
   const maquinaId = gerarIdMaquina(maquinaOuId);
   const serieDocRef = doc(

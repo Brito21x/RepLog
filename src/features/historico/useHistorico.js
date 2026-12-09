@@ -67,17 +67,21 @@ export function useHistorico(categoriaInicial, maquinaInicial) {
 
   const pedirRemocao = (item) => setSerieParaApagar(item);
   const cancelarRemocao = () => setSerieParaApagar(null);
-  const confirmarRemocao = () => {
-    if (!serieParaApagar) return;
+  const confirmarRemocao = async () => {
+    if (!serieParaApagar || !utilizador?.uid) return;
     const alvo = serieParaApagar;
     setSerieParaApagar(null);
-    apagarSerieTreino(
-      utilizador.uid,
-      alvo.id,
-      alvo.colecaoPasta ||
-        (alvo.partilhado ? "partilhados" : alvo.categoria),
-      alvo.maquinaId || alvo.maquina
-    );
+    try {
+      await apagarSerieTreino(
+        utilizador.uid,
+        alvo.id,
+        alvo.colecaoPasta ||
+          (alvo.partilhado ? "partilhados" : alvo.categoria),
+        alvo.maquinaId || alvo.maquina
+      );
+    } catch (erro) {
+      Alert.alert("Erro ao apagar", traduzirErroFirestore(erro));
+    }
   };
 
   const filtros = [
