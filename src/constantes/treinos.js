@@ -1,3 +1,195 @@
+const IMAGENS_EXERCICIOS = {
+  latPulldown: require("../../assets/exercicios/pulldown.jpg"),
+  lateralPulldown: require("../../assets/exercicios/lateral_pulldown.png"),
+  tBarRow: require("../../assets/exercicios/remada.jpg"),
+  seatedLowRow: require("../../assets/exercicios/seated_low_row.png"),
+  remadaAlta: require("../../assets/exercicios/remada_alta.png"),
+  bicepCurlBanco: require("../../assets/exercicios/biceps.jpg"),
+  bicepCurl: require("../../assets/exercicios/bicep_curl.png"),
+  hammerCurl: require("../../assets/exercicios/hammer_curl.png"),
+  rearDeltFly: require("../../assets/exercicios/rear_delt_fly.png"),
+  supinoSentado: require("../../assets/exercicios/supino_sentado.png"),
+  seatedChestPress: require("../../assets/exercicios/seated_chest_press.png"),
+  pecDeck: require("../../assets/exercicios/pec_deck.jpg"),
+  peitoInclinadoHalteres: require("../../assets/exercicios/supino.jpg"),
+  inclineShoulderPress: require("../../assets/exercicios/ombros.jpg"),
+  ombrosPoliaAberturas: require("../../assets/exercicios/ombros_polia_aberturas.png"),
+  aberturasOmbroBanco: require("../../assets/exercicios/aberturas_ombro_banco.png"),
+  tricepPushdown: require("../../assets/exercicios/triceps.jpg"),
+  tricepCostas: require("../../assets/exercicios/tricep_costas.png"),
+  legPress: require("../../assets/exercicios/pernas.jpg"),
+  legExtension: require("../../assets/exercicios/extensora_flexora.jpg"),
+  seatedLegCurl: require("../../assets/exercicios/seated_leg_curl.png"),
+  horizontalLegCurl: require("../../assets/exercicios/horizontal_leg_curl.png"),
+  adutoresFechar: require("../../assets/exercicios/adutores_fechar.png"),
+  abdutoresAbrir: require("../../assets/exercicios/abdutores_abrir.png"),
+  seatedCalfRaises: require("../../assets/exercicios/panturrilha.jpg"),
+  cableCrunch: require("../../assets/exercicios/cable_crunch.png"),
+};
+
+// Catálogo central de exercícios para partilhar entre Push, Pull, Legs e Upper Body
+export const EXERCICIOS = {
+  latPulldown: {
+    id: "lat-pulldown",
+    nome: "Lat Pulldown",
+    grupo: "Costas",
+    imagem: IMAGENS_EXERCICIOS.latPulldown,
+  },
+  lateralPulldown: {
+    id: "lateral-pulldown",
+    nome: "Lateral Pulldown",
+    grupo: "Costas",
+    imagem: IMAGENS_EXERCICIOS.lateralPulldown,
+  },
+  tBarPeitoApoiado: {
+    id: "t-bar-peito-apoiado",
+    nome: "T-Bar com Peito Apoiado",
+    grupo: "Costas",
+    imagem: IMAGENS_EXERCICIOS.tBarRow,
+  },
+  seatedLowRow: {
+    id: "seated-low-row",
+    nome: "Seated Low Row",
+    grupo: "Costas",
+    imagem: IMAGENS_EXERCICIOS.seatedLowRow,
+  },
+  remadaAltaPeitoApoiado: {
+    id: "remada-alta-peito-apoiado",
+    nome: "Remada Alta Sentado no Banco com Apoio de Peito",
+    grupo: "Costas",
+    imagem: IMAGENS_EXERCICIOS.remadaAlta,
+  },
+  bicepCurlBanco: {
+    id: "bicep-curl-banco",
+    nome: "Bicep Curl no Banco",
+    grupo: "Bíceps",
+    imagem: IMAGENS_EXERCICIOS.bicepCurlBanco,
+  },
+  bicepCurl: {
+    id: "bicep-curl",
+    nome: "Bicep Curl",
+    grupo: "Bíceps",
+    imagem: IMAGENS_EXERCICIOS.bicepCurl,
+  },
+  hammerCurl: {
+    id: "hammer-curl",
+    nome: "Hammer Curl",
+    grupo: "Bíceps",
+    imagem: IMAGENS_EXERCICIOS.hammerCurl,
+  },
+  rearDeltFly: {
+    id: "rear-delt-fly",
+    nome: "Rear Delt Fly",
+    grupo: "Ombros (Posterior)",
+    partilhado: true,
+    imagem: IMAGENS_EXERCICIOS.rearDeltFly,
+  },
+  supinoSentadoBanco: {
+    id: "supino-sentado-banco",
+    nome: "Supino Sentado no Banco",
+    grupo: "Peito",
+    imagem: IMAGENS_EXERCICIOS.supinoSentado,
+  },
+  seatedChestPress: {
+    id: "seated-chest-press",
+    nome: "Seated Chest Press",
+    grupo: "Peito",
+    imagem: IMAGENS_EXERCICIOS.seatedChestPress,
+  },
+  pecDeck: {
+    id: "pec-deck",
+    nome: "Pec Deck",
+    grupo: "Peito",
+    imagem: IMAGENS_EXERCICIOS.pecDeck,
+  },
+  peitoInclinadoHalteres: {
+    id: "peito-inclinado-halteres",
+    nome: "Peito Inclinado no Banco com Halteres",
+    grupo: "Peito",
+    partilhado: true,
+    imagem: IMAGENS_EXERCICIOS.peitoInclinadoHalteres,
+  },
+  inclineShoulderPress: {
+    id: "incline-shoulder-press",
+    nome: "Incline Shoulder Press",
+    grupo: "Ombros",
+    imagem: IMAGENS_EXERCICIOS.inclineShoulderPress,
+  },
+  ombrosPoliaAberturas: {
+    id: "ombros-polia-aberturas",
+    nome: "Ombros na Polia Aberturas",
+    grupo: "Ombros",
+    imagem: IMAGENS_EXERCICIOS.ombrosPoliaAberturas,
+  },
+  aberturasOmbroBanco: {
+    id: "aberturas-ombro-banco",
+    nome: "Aberturas de Ombro no Banco",
+    grupo: "Ombros",
+    imagem: IMAGENS_EXERCICIOS.aberturasOmbroBanco,
+  },
+  tricepPushdown: {
+    id: "tricep-pushdown",
+    nome: "Tricep Pushdown",
+    grupo: "Tríceps",
+    partilhado: true,
+    imagem: IMAGENS_EXERCICIOS.tricepPushdown,
+  },
+  tricepCostas: {
+    id: "tricep-costas",
+    nome: "Tricep de Costas",
+    grupo: "Tríceps",
+    imagem: IMAGENS_EXERCICIOS.tricepCostas,
+  },
+  legPress: {
+    id: "leg-press",
+    nome: "Leg Press",
+    grupo: "Quadríceps e Glúteos",
+    imagem: IMAGENS_EXERCICIOS.legPress,
+  },
+  legExtension: {
+    id: "leg-extension",
+    nome: "Leg Extension",
+    grupo: "Quadríceps",
+    imagem: IMAGENS_EXERCICIOS.legExtension,
+  },
+  seatedLegCurl: {
+    id: "seated-leg-curl",
+    nome: "Seated Leg Curl",
+    grupo: "Posteriores (Isquiotibiais)",
+    imagem: IMAGENS_EXERCICIOS.seatedLegCurl,
+  },
+  horizontalLegCurl: {
+    id: "horizontal-leg-curl",
+    nome: "Horizontal Leg Curl",
+    grupo: "Posteriores (Isquiotibiais)",
+    imagem: IMAGENS_EXERCICIOS.horizontalLegCurl,
+  },
+  adutoresFechar: {
+    id: "adutores-fechar",
+    nome: "Adutores (Fechar Pernas)",
+    grupo: "Parte Interna da Coxa",
+    imagem: IMAGENS_EXERCICIOS.adutoresFechar,
+  },
+  abdutoresAbrir: {
+    id: "abdutores-abrir",
+    nome: "Abdutores (Abrir Pernas)",
+    grupo: "Glúteos e Parte Externa",
+    imagem: IMAGENS_EXERCICIOS.abdutoresAbrir,
+  },
+  seatedCalfRaises: {
+    id: "seated-calf-raises",
+    nome: "Seated Calf Raises",
+    grupo: "Gémeos",
+    imagem: IMAGENS_EXERCICIOS.seatedCalfRaises,
+  },
+  cableCrunch: {
+    id: "cable-crunch",
+    nome: "Cable Crunch",
+    grupo: "Abdominais",
+    imagem: IMAGENS_EXERCICIOS.cableCrunch,
+  },
+};
+
 export const PAINEIS_TREINO = [
   {
     id: "push",
@@ -6,13 +198,14 @@ export const PAINEIS_TREINO = [
     icone: "barbell-outline",
     cor: "#E86A50",
     corSuave: "#FDECE8",
-    maquinasSugeridas: [
-      "Supino na Máquina",
-      "Supino Inclinado",
-      "Peck Deck",
-      "Desenvolvimento de Ombros",
-      "Elevação Lateral",
-      "Tríceps na Polia",
+    exercicios: [
+      EXERCICIOS.supinoSentadoBanco,
+      EXERCICIOS.pecDeck,
+      EXERCICIOS.peitoInclinadoHalteres,
+      EXERCICIOS.inclineShoulderPress,
+      EXERCICIOS.tricepPushdown,
+      EXERCICIOS.tricepCostas,
+      EXERCICIOS.ombrosPoliaAberturas,
     ],
   },
   {
@@ -22,13 +215,13 @@ export const PAINEIS_TREINO = [
     icone: "fitness-outline",
     cor: "#1E8E8E",
     corSuave: "#E5F5F5",
-    maquinasSugeridas: [
-      "Puxada Frontal",
-      "Remada Baixa",
-      "Remada Cavalinho",
-      "Puxada Alta",
-      "Bíceps na Polia",
-      "Banco Scott na Máquina",
+    exercicios: [
+      EXERCICIOS.latPulldown,
+      EXERCICIOS.tBarPeitoApoiado,
+      EXERCICIOS.seatedLowRow,
+      EXERCICIOS.bicepCurlBanco,
+      EXERCICIOS.hammerCurl,
+      EXERCICIOS.rearDeltFly,
     ],
   },
   {
@@ -38,13 +231,15 @@ export const PAINEIS_TREINO = [
     icone: "walk-outline",
     cor: "#D9822B",
     corSuave: "#FDF1E2",
-    maquinasSugeridas: [
-      "Prensa de Pernas 45°",
-      "Cadeira Extensora",
-      "Mesa Flexora",
-      "Cadeira Flexora",
-      "Agachamento Hack",
-      "Gémeos na Máquina",
+    exercicios: [
+      EXERCICIOS.legPress,
+      EXERCICIOS.legExtension,
+      EXERCICIOS.seatedLegCurl,
+      EXERCICIOS.horizontalLegCurl,
+      EXERCICIOS.adutoresFechar,
+      EXERCICIOS.abdutoresAbrir,
+      EXERCICIOS.seatedCalfRaises,
+      EXERCICIOS.cableCrunch,
     ],
   },
   {
@@ -54,17 +249,23 @@ export const PAINEIS_TREINO = [
     icone: "body-outline",
     cor: "#635BFF",
     corSuave: "#EEEDFF",
-    maquinasSugeridas: [
-      "Supino na Máquina",
-      "Puxada Frontal",
-      "Remada na Máquina",
-      "Desenvolvimento de Ombros",
-      "Bíceps na Polia",
-      "Tríceps com Corda",
+    exercicios: [
+      EXERCICIOS.seatedChestPress,
+      EXERCICIOS.remadaAltaPeitoApoiado,
+      EXERCICIOS.lateralPulldown,
+      EXERCICIOS.tricepPushdown,
+      EXERCICIOS.peitoInclinadoHalteres,
+      EXERCICIOS.aberturasOmbroBanco,
+      EXERCICIOS.bicepCurl,
+      EXERCICIOS.rearDeltFly,
     ],
   },
 ];
 
 export function obterPainelPorId(id) {
   return PAINEIS_TREINO.find((painel) => painel.id === id) || PAINEIS_TREINO[0];
+}
+
+export function obterExercicioPorId(id) {
+  return Object.values(EXERCICIOS).find((ex) => ex.id === id) || null;
 }

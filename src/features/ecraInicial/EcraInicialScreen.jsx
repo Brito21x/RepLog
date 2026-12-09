@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ModalConfirmacao } from "../../components/ModalConfirmacao";
 import { CORES, SOMBRAS } from "../../constantes/tema";
 import { PAINEIS_TREINO } from "../../constantes/treinos";
 import { useEcraInicial } from "./useEcraInicial";
@@ -17,10 +18,10 @@ export default function EcraInicialScreen() {
   const {
     dataHojeTexto,
     primeiroNome,
-    totalSeriesHoje,
-    totalSeries,
-    horaUltimaSerie,
     estatisticasPaineis,
+    modalSaidaVisivel,
+    abrirModalSaida,
+    fecharModalSaida,
     confirmarSaida,
   } = useEcraInicial();
 
@@ -31,13 +32,15 @@ export default function EcraInicialScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={estilos.cabecalho}>
-          <View>
+          <View style={estilos.cabecalhoInfo}>
             <Text style={estilos.textoData}>{dataHojeTexto}</Text>
-            <Text style={estilos.saudacao}>Olá, {primeiroNome}</Text>
+            <Text style={estilos.saudacao} numberOfLines={1}>
+              Olá, {primeiroNome}
+            </Text>
           </View>
           <TouchableOpacity
             style={estilos.botaoSair}
-            onPress={confirmarSaida}
+            onPress={abrirModalSaida}
             activeOpacity={0.75}
           >
             <Ionicons
@@ -48,115 +51,113 @@ export default function EcraInicialScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={estilos.cartaoResumo}>
-          <View style={estilos.itemResumo}>
-            <Text style={estilos.numeroResumo}>{totalSeriesHoje}</Text>
-            <Text style={estilos.etiquetaResumo}>Séries hoje</Text>
+        <View style={estilos.mioloCentrado}>
+          <View style={estilos.cabecalhoSeccao}>
+            <Text style={estilos.tituloSeccao}>Escolhe o teu treino</Text>
+            <Text style={estilos.subtituloSeccao}>
+              Toca num painel para veres os exercícios e registar séries
+            </Text>
           </View>
-          <View style={estilos.separadorResumo} />
-          <View style={estilos.itemResumo}>
-            <Text style={estilos.numeroResumo}>{totalSeries}</Text>
-            <Text style={estilos.etiquetaResumo}>Total registado</Text>
-          </View>
-          <View style={estilos.separadorResumo} />
-          <View style={estilos.itemResumo}>
-            <Text style={estilos.numeroResumo}>{horaUltimaSerie}</Text>
-            <Text style={estilos.etiquetaResumo}>Última série</Text>
-          </View>
-        </View>
 
-        <View style={estilos.cabecalhoSeccao}>
-          <Text style={estilos.tituloSeccao}>Escolhe o teu treino</Text>
-          <Text style={estilos.subtituloSeccao}>
-            Toca num painel para registar séries e máquinas
-          </Text>
-        </View>
+          <View style={estilos.grelhaPaineis}>
+            {PAINEIS_TREINO.map((painel) => {
+              const estatisticas = estatisticasPaineis[painel.id] || {
+                total: 0,
+                hoje: 0,
+              };
 
-        <View style={estilos.grelhaPaineis}>
-          {PAINEIS_TREINO.map((painel) => {
-            const estatisticas = estatisticasPaineis[painel.id] || {
-              total: 0,
-              hoje: 0,
-            };
-
-            return (
-              <TouchableOpacity
-                key={painel.id}
-                style={estilos.cartaoPainel}
-                onPress={() => router.push(`/treino/${painel.id}`)}
-                activeOpacity={0.82}
-              >
-                <View style={estilos.topoPainel}>
-                  <View
-                    style={[
-                      estilos.iconePainelWrap,
-                      { backgroundColor: painel.corSuave },
-                    ]}
-                  >
-                    <Ionicons
-                      name={painel.icone}
-                      size={24}
-                      color={painel.cor}
-                    />
-                  </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={18}
-                    color={CORES.textoSuave}
-                  />
-                </View>
-
-                <Text style={estilos.tituloPainel}>{painel.titulo}</Text>
-                <Text style={estilos.subtituloPainel} numberOfLines={2}>
-                  {painel.subtitulo}
-                </Text>
-
-                <View style={estilos.rodapePainel}>
-                  {estatisticas.hoje > 0 ? (
+              return (
+                <TouchableOpacity
+                  key={painel.id}
+                  style={estilos.cartaoPainel}
+                  onPress={() => router.push(`/listaExercicios/${painel.id}`)}
+                  activeOpacity={0.82}
+                >
+                  <View style={estilos.topoPainel}>
                     <View
                       style={[
-                        estilos.etiqueta,
+                        estilos.iconePainelWrap,
                         { backgroundColor: painel.corSuave },
                       ]}
                     >
-                      <Text
-                        style={[estilos.textoEtiqueta, { color: painel.cor }]}
-                      >
-                        {estatisticas.hoje}{" "}
-                        {estatisticas.hoje === 1 ? "série hoje" : "séries hoje"}
-                      </Text>
+                      <Ionicons
+                        name={painel.icone}
+                        size={24}
+                        color={painel.cor}
+                      />
                     </View>
-                  ) : (
-                    <Text style={estilos.contagemSuave}>
-                      {estatisticas.total}{" "}
-                      {estatisticas.total === 1 ? "série" : "séries"} no total
-                    </Text>
-                  )}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={CORES.textoSuave}
+                    />
+                  </View>
 
-        <TouchableOpacity
-          style={estilos.botaoHistorico}
-          onPress={() => router.push("/historico")}
-          activeOpacity={0.85}
-        >
-          <View style={estilos.historicoEsquerda}>
+                  <View style={estilos.centroPainel}>
+                    <Text style={estilos.tituloPainel}>{painel.titulo}</Text>
+                    <Text style={estilos.subtituloPainel} numberOfLines={2}>
+                      {painel.subtitulo}
+                    </Text>
+                  </View>
+
+                  <View style={estilos.rodapePainel}>
+                    {estatisticas.hoje > 0 ? (
+                      <View
+                        style={[
+                          estilos.etiqueta,
+                          { backgroundColor: painel.corSuave },
+                        ]}
+                      >
+                        <Text
+                          style={[estilos.textoEtiqueta, { color: painel.cor }]}
+                        >
+                          {estatisticas.hoje}{" "}
+                          {estatisticas.hoje === 1
+                            ? "série hoje"
+                            : "séries hoje"}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text style={estilos.contagemSuave}>
+                        {painel.exercicios.length} exercícios
+                      </Text>
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <TouchableOpacity
+            style={estilos.botaoHistorico}
+            onPress={() => router.push("/historico")}
+            activeOpacity={0.85}
+          >
             <View style={estilos.iconeHistoricoWrap}>
               <Ionicons name="calendar-outline" size={22} color="#FFFFFF" />
             </View>
-            <View>
+            <View style={estilos.historicoTextoWrap}>
               <Text style={estilos.tituloHistorico}>Histórico Completo</Text>
-              <Text style={estilos.subtituloHistorico}>
-                Consulta todos os treinos com data e hora
+              <Text style={estilos.subtituloHistorico} numberOfLines={2}>
+                Consulta os teus treinos por data e hora
               </Text>
             </View>
-          </View>
-          <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
-        </TouchableOpacity>
+            <View style={estilos.setaHistoricoWrap}>
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            </View>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
+
+      <ModalConfirmacao
+        visivel={modalSaidaVisivel}
+        titulo="Terminar sessão"
+        mensagem="Queres mesmo sair da tua conta RepLog?"
+        textoConfirmar="Sair"
+        tipo="neutro"
+        aoCancelar={fecharModalSaida}
+        aoConfirmar={confirmarSaida}
+      />
     </SafeAreaView>
   );
 }
@@ -167,24 +168,31 @@ const estilos = StyleSheet.create({
     backgroundColor: CORES.fundo,
   },
   conteudoScroll: {
+    flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 14,
-    paddingBottom: 32,
+    paddingBottom: 24,
   },
   cabecalho: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: CORES.borda,
+  },
+  cabecalhoInfo: {
+    flex: 1,
+    marginRight: 12,
   },
   textoData: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: "600",
     color: CORES.textoSecundario,
     textTransform: "capitalize",
   },
   saudacao: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: "800",
     color: CORES.textoPrincipal,
     marginTop: 2,
@@ -201,65 +209,38 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
     ...SOMBRAS.suave,
   },
-  cartaoResumo: {
-    backgroundColor: CORES.superficie,
-    borderRadius: 20,
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: CORES.borda,
-    marginBottom: 24,
-    ...SOMBRAS.suave,
-  },
-  itemResumo: {
+  mioloCentrado: {
     flex: 1,
-    alignItems: "center",
-  },
-  numeroResumo: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: CORES.textoPrincipal,
-  },
-  etiquetaResumo: {
-    marginTop: 3,
-    fontSize: 12,
-    color: CORES.textoSecundario,
-    fontWeight: "500",
-  },
-  separadorResumo: {
-    width: 1,
-    height: 28,
-    backgroundColor: CORES.borda,
+    justifyContent: "center",
+    paddingVertical: 16,
   },
   cabecalhoSeccao: {
-    marginBottom: 14,
+    marginBottom: 16,
   },
   tituloSeccao: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: "800",
     color: CORES.textoPrincipal,
   },
   subtituloSeccao: {
-    marginTop: 2,
-    fontSize: 13,
+    marginTop: 3,
+    fontSize: 13.5,
     color: CORES.textoSecundario,
   },
   grelhaPaineis: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    gap: 14,
+    rowGap: 14,
   },
   cartaoPainel: {
-    width: "47.8%",
+    width: "48%",
     backgroundColor: CORES.superficie,
     borderRadius: 22,
     padding: 16,
     borderWidth: 1,
     borderColor: CORES.borda,
-    minHeight: 168,
+    minHeight: 162,
     justifyContent: "space-between",
     ...SOMBRAS.cartao,
   },
@@ -267,7 +248,6 @@ const estilos = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
   },
   iconePainelWrap: {
     width: 46,
@@ -275,6 +255,9 @@ const estilos = StyleSheet.create({
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
+  },
+  centroPainel: {
+    marginTop: 12,
   },
   tituloPainel: {
     fontSize: 18,
@@ -306,20 +289,19 @@ const estilos = StyleSheet.create({
     fontWeight: "600",
   },
   botaoHistorico: {
-    marginTop: 22,
+    marginTop: 28,
     backgroundColor: CORES.primaria,
     borderRadius: 20,
-    padding: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     ...SOMBRAS.cartao,
   },
-  historicoEsquerda: {
-    flexDirection: "row",
-    alignItems: "center",
+  historicoTextoWrap: {
     flex: 1,
-    marginRight: 12,
+    flexShrink: 1,
+    marginHorizontal: 14,
   },
   iconeHistoricoWrap: {
     width: 42,
@@ -328,7 +310,16 @@ const estilos = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.14)",
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 14,
+    flexShrink: 0,
+  },
+  setaHistoricoWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   tituloHistorico: {
     fontSize: 16,

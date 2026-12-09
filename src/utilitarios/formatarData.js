@@ -17,6 +17,17 @@ export function formatarHora(dataEntrada) {
   });
 }
 
+export function formatarDataHora(dataEntrada) {
+  const data = paraData(dataEntrada);
+  const dia = data.toLocaleDateString("pt-PT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  const hora = formatarHora(data);
+  return `${dia} • ${hora}`;
+}
+
 export function formatarChaveDia(dataEntrada) {
   const data = paraData(dataEntrada);
   const ano = data.getFullYear();

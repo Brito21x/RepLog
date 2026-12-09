@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Alert } from "react-native";
+import { useAuth } from "../../context/AuthContext";
 import { registarComEmail, traduzirErroAuth } from "../../services/authService";
 
 export function useRegisto() {
+  const { atualizarUtilizador } = useAuth();
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [palavraPasse, setPalavraPasse] = useState("");
@@ -37,6 +39,7 @@ export function useRegisto() {
     try {
       setARegistar(true);
       await registarComEmail(nome, email, palavraPasse);
+      atualizarUtilizador();
     } catch (erro) {
       Alert.alert("Erro ao criar conta", traduzirErroAuth(erro));
     } finally {

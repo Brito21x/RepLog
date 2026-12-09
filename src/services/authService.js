@@ -5,14 +5,43 @@ import {
   signOut,
   updateProfile,
 } from "firebase/auth";
-import { auth } from "./firebaseConfig";
+import { doc, setDoc, Timestamp } from "firebase/firestore";
+import { auth, db } from "./firebaseConfig";
 
 export function observarEstadoAutenticacao(callback) {
   return onAuthStateChanged(auth, callback);
 }
 
+export async function guardarPerfilUtilizador(utilizador, nomeExplicito) {
+  if (!utilizador?.uid) return;
+  const nomeFinal =
+    (nomeExplicito && nomeExplicito.trim()) ||
+    utilizador.displayName ||
+    (utilizador.email ? utilizador.email.split("@")[0] : "Atleta");
+
+  try {
+    await setDoc(
+      doc(db, "utilizadores", utilizador.uid),
+      {
+        nome: nomeFinal,
+        email: utilizador.email || "",
+        atualizadoEm: Timestamp.now(),
+      },
+      { merge: true }
+    );
+  } catch {
+    // Não bloquear o login se o Firestore estiver offline
+  }
+}
+
 export async function entrarComEmail(email, palavraPasse) {
-  return signInWithEmailAndPassword(auth, email.trim(), palavraPasse);
+  const credencial = await signInWithEmailAndPassword(
+    auth,
+    email.trim(),
+    palavraPasse
+  );
+  await guardarPerfilUtilizador(credencial.user);
+  return credencial;
 }
 
 export async function registarComEmail(nome, email, palavraPasse) {
@@ -21,11 +50,14 @@ export async function registarComEmail(nome, email, palavraPasse) {
     email.trim(),
     palavraPasse
   );
-  if (nome && nome.trim()) {
+  const nomeLimpo = nome ? nome.trim() : "";
+  if (nomeLimpo) {
     await updateProfile(credencial.user, {
-      displayName: nome.trim(),
+      displayName: nomeLimpo,
     });
+    await credencial.user.reload();
   }
+  await guardarPerfilUtilizador(credencial.user, nomeLimpo);
   return credencial;
 }
 

@@ -4,10 +4,12 @@ import {
   observarEstadoAutenticacao,
   terminarSessaoFirebase,
 } from "../services/authService";
+import { auth } from "../services/firebaseConfig";
 
 const AuthContext = createContext({
   utilizador: null,
   aCarregar: true,
+  atualizarUtilizador: () => {},
   terminarSessao: async () => {},
 });
 
@@ -23,6 +25,12 @@ export function AuthProvider({ children }) {
     return cancelarSubscricao;
   }, []);
 
+  const atualizarUtilizador = () => {
+    if (auth.currentUser) {
+      setUtilizador({ ...auth.currentUser });
+    }
+  };
+
   const terminarSessao = async () => {
     try {
       await terminarSessaoFirebase();
@@ -36,6 +44,7 @@ export function AuthProvider({ children }) {
       value={{
         utilizador,
         aCarregar,
+        atualizarUtilizador,
         terminarSessao,
       }}
     >

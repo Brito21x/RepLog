@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -11,7 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Botao } from "../../components/Botao";
 import { Input } from "../../components/Input";
-import { CORES } from "../../constantes/tema";
+import { CORES, SOMBRAS } from "../../constantes/tema";
 import { useLogin } from "./useLogin";
 
 export default function LoginScreen() {
@@ -36,15 +37,19 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={estilos.cabecalho}>
-            <Text style={estilos.marca}>RepLog</Text>
-            <Text style={estilos.titulo}>Iniciar sessão</Text>
+          <View style={estilos.topo}>
+            <Image
+              source={require("../../../assets/logo.jpg")}
+              style={estilos.logoImagem}
+              resizeMode="cover"
+            />
+            <Text style={estilos.titulo}>RepLog</Text>
             <Text style={estilos.subtitulo}>
-              Entra para acederes aos teus treinos e histórico.
+              Inicia sessão para registares os teus treinos.
             </Text>
           </View>
 
-          <View style={estilos.formulario}>
+          <View style={estilos.cartao}>
             <Input
               etiqueta="E-mail"
               valor={email}
@@ -59,10 +64,9 @@ export default function LoginScreen() {
               etiqueta="Palavra-passe"
               valor={palavraPasse}
               aoAlterarTexto={setPalavraPasse}
-              placeholder="••••••••"
+              placeholder="A tua palavra-passe"
               secureTextEntry
               autoCapitalize="none"
-              estiloContainer={estilos.espacoCampo}
             />
 
             <Botao
@@ -76,7 +80,7 @@ export default function LoginScreen() {
           <View style={estilos.rodape}>
             <Text style={estilos.textoRodape}>Ainda não tens conta? </Text>
             <TouchableOpacity
-              onPress={() => router.push("/registar")}
+              onPress={() => router.push("/registo")}
               activeOpacity={0.7}
             >
               <Text style={estilos.linkRegisto}>Criar conta</Text>
@@ -98,19 +102,20 @@ const estilos = StyleSheet.create({
   },
   conteudo: {
     flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 32,
+    paddingHorizontal: 22,
+    paddingVertical: 28,
     justifyContent: "center",
   },
-  cabecalho: {
-    marginBottom: 28,
+  topo: {
+    alignItems: "center",
+    marginBottom: 26,
   },
-  marca: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: CORES.textoSecundario,
-    letterSpacing: 0.4,
-    marginBottom: 8,
+  logoImagem: {
+    width: 78,
+    height: 78,
+    borderRadius: 20,
+    marginBottom: 14,
+    ...SOMBRAS.suave,
   },
   titulo: {
     fontSize: 30,
@@ -122,30 +127,32 @@ const estilos = StyleSheet.create({
     marginTop: 6,
     fontSize: 15,
     color: CORES.textoSecundario,
-    lineHeight: 21,
+    textAlign: "center",
   },
-  formulario: {
-    width: "100%",
-  },
-  espacoCampo: {
-    marginTop: 6,
+  cartao: {
+    backgroundColor: CORES.superficie,
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: CORES.borda,
+    ...SOMBRAS.cartao,
   },
   botaoEntrar: {
     marginTop: 22,
   },
   rodape: {
-    marginTop: 28,
+    marginTop: 24,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
   },
   textoRodape: {
-    fontSize: 14,
+    fontSize: 14.5,
     color: CORES.textoSecundario,
   },
   linkRegisto: {
-    fontSize: 14,
-    fontWeight: "700",
+    fontSize: 14.5,
+    fontWeight: "800",
     color: CORES.textoPrincipal,
   },
 });

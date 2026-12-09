@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import {
   KeyboardAvoidingView,
@@ -11,7 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Botao } from "../../components/Botao";
 import { Input } from "../../components/Input";
-import { CORES } from "../../constantes/tema";
+import { CORES, SOMBRAS } from "../../constantes/tema";
 import { useRegisto } from "./useRegisto";
 
 export default function RegistoScreen() {
@@ -40,15 +41,17 @@ export default function RegistoScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={estilos.cabecalho}>
-            <Text style={estilos.marca}>RepLog</Text>
+          <View style={estilos.topo}>
+            <View style={estilos.emblema}>
+              <Ionicons name="person-add-outline" size={24} color="#FFFFFF" />
+            </View>
             <Text style={estilos.titulo}>Criar conta</Text>
             <Text style={estilos.subtitulo}>
-              Regista-te para guardares as tuas séries e o teu histórico.
+              Preenche os teus dados para começares no RepLog.
             </Text>
           </View>
 
-          <View style={estilos.formulario}>
+          <View style={estilos.cartao}>
             <Input
               etiqueta="Nome"
               valor={nome}
@@ -65,7 +68,6 @@ export default function RegistoScreen() {
               tipoTeclado="email-address"
               autoCapitalize="none"
               autoCorrect={false}
-              estiloContainer={estilos.espacoCampo}
             />
 
             <Input
@@ -75,7 +77,6 @@ export default function RegistoScreen() {
               placeholder="Mínimo 6 caracteres"
               secureTextEntry
               autoCapitalize="none"
-              estiloContainer={estilos.espacoCampo}
             />
 
             <Input
@@ -85,7 +86,6 @@ export default function RegistoScreen() {
               placeholder="Repete a palavra-passe"
               secureTextEntry
               autoCapitalize="none"
-              estiloContainer={estilos.espacoCampo}
             />
 
             <Botao
@@ -121,22 +121,26 @@ const estilos = StyleSheet.create({
   },
   conteudo: {
     flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 32,
+    paddingHorizontal: 22,
+    paddingVertical: 28,
     justifyContent: "center",
   },
-  cabecalho: {
-    marginBottom: 24,
+  topo: {
+    alignItems: "center",
+    marginBottom: 22,
   },
-  marca: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: CORES.textoSecundario,
-    letterSpacing: 0.4,
-    marginBottom: 8,
+  emblema: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: CORES.primaria,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+    ...SOMBRAS.suave,
   },
   titulo: {
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: "800",
     color: CORES.textoPrincipal,
     letterSpacing: -0.5,
@@ -145,30 +149,32 @@ const estilos = StyleSheet.create({
     marginTop: 6,
     fontSize: 15,
     color: CORES.textoSecundario,
-    lineHeight: 21,
+    textAlign: "center",
   },
-  formulario: {
-    width: "100%",
-  },
-  espacoCampo: {
-    marginTop: 6,
+  cartao: {
+    backgroundColor: CORES.superficie,
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: CORES.borda,
+    ...SOMBRAS.cartao,
   },
   botaoRegistar: {
     marginTop: 22,
   },
   rodape: {
-    marginTop: 28,
+    marginTop: 24,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
   },
   textoRodape: {
-    fontSize: 14,
+    fontSize: 14.5,
     color: CORES.textoSecundario,
   },
   linkEntrar: {
-    fontSize: 14,
-    fontWeight: "700",
+    fontSize: 14.5,
+    fontWeight: "800",
     color: CORES.textoPrincipal,
   },
 });

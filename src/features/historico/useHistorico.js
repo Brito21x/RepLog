@@ -6,32 +6,57 @@ import { useAuth } from "../../context/AuthContext";
 import {
   apagarSerieTreino,
   subscreverSeriesUtilizador,
+  traduzirErroFirestore,
 } from "../../services/treinoService";
 import { formatarChaveDia } from "../../utilitarios/formatarData";
 
-export function useHistorico(categoriaInicial) {
+export function useHistorico(categoriaInicial, maquinaInicial) {
   const { utilizador } = useAuth();
 
   const [series, setSeries] = useState([]);
+  const [serieParaApagar, setSerieParaApagar] = useState(null);
   const [filtroSelecionado, setFiltroSelecionado] = useState(
-    typeof categoriaInicial === "string" ? categoriaInicial : "todos"
+    maquinaInicial
+      ? "todos"
+      : typeof categoriaInicial === "string"
+        ? categoriaInicial
+        : "todos"
+  );
+  const [filtroMaquina, setFiltroMaquina] = useState(
+    typeof maquinaInicial === "string" ? maquinaInicial : ""
   );
 
   useEffect(() => {
     if (!utilizador?.uid) return;
-    const cancelar = subscreverSeriesUtilizador(utilizador.uid, setSeries);
+    const cancelar = subscreverSeriesUtilizador(
+      utilizador.uid,
+      setSeries,
+      (erro) => {
+        Alert.alert("Erro de ligação", traduzirErroFirestore(erro));
+      }
+    );
     return cancelar;
   }, [utilizador?.uid]);
 
   const seriesFiltradas = useMemo(() => {
-    if (filtroSelecionado === "todos") return series;
-    return series.filter((s) => s.category === filtroSelecionado);
-  }, [series, filtroSelecionado]);
+    return series.filter((s) => {
+      if (filtroMaquina) {
+        const mesmaMaquina =
+          (s.maquina || "").trim().toLowerCase() ===
+          filtroMaquina.trim().toLowerCase();
+        if (!mesmaMaquina) return false;
+      }
+      if (filtroSelecionado !== "todos" && s.categoria !== filtroSelecionado) {
+        return false;
+      }
+      return true;
+    });
+  }, [series, filtroSelecionado, filtroMaquina]);
 
   const agrupadasPorDia = useMemo(() => {
     const mapa = new Map();
     for (const item of seriesFiltradas) {
-      const chaveDia = formatarChaveDia(item.createdAtMs || item.createdAt);
+      const chaveDia = formatarChaveDia(item.criadoEmMs || item.criadoEm);
       if (!mapa.has(chaveDia)) {
         mapa.set(chaveDia, []);
       }
@@ -40,18 +65,18 @@ export function useHistorico(categoriaInicial) {
     return Array.from(mapa.entries());
   }, [seriesFiltradas]);
 
-  const confirmarRemocao = (item) => {
-    Alert.alert(
-      "Remover registo",
-      `Apagar ${item.reps} repetições em ${item.machine}?`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        {
-          text: "Apagar",
-          style: "destructive",
-          onPress: () => apagarSerieTreino(utilizador.uid, item.id),
-        },
-      ]
+  const pedirRemocao = (item) => setSerieParaApagar(item);
+  const cancelarRemocao = () => setSerieParaApagar(null);
+  const confirmarRemocao = () => {
+    if (!serieParaApagar) return;
+    const alvo = serieParaApagar;
+    setSerieParaApagar(null);
+    apagarSerieTreino(
+      utilizador.uid,
+      alvo.id,
+      alvo.colecaoPasta ||
+        (alvo.partilhado ? "partilhados" : alvo.categoria),
+      alvo.maquinaId || alvo.maquina
     );
   };
 
@@ -64,7 +89,12 @@ export function useHistorico(categoriaInicial) {
     filtros,
     filtroSelecionado,
     setFiltroSelecionado,
+    filtroMaquina,
+    limparFiltroMaquina: () => setFiltroMaquina(""),
     agrupadasPorDia,
+    serieParaApagar,
+    pedirRemocao,
+    cancelarRemocao,
     confirmarRemocao,
   };
 }

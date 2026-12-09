@@ -5,8 +5,7 @@ import {
   getReactNativePersistence,
   initializeAuth,
 } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { getFirestore, initializeFirestore } from "firebase/firestore";
 import { Platform } from "react-native";
 
 const firebaseConfig = {
@@ -18,6 +17,12 @@ const firebaseConfig = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
   measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
+
+if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+  console.warn(
+    "RepLog: Variáveis EXPO_PUBLIC_FIREBASE_* em falta no ficheiro .env."
+  );
+}
 
 // Evitar inicialização duplicada durante o Fast Refresh
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -35,8 +40,19 @@ if (Platform.OS === "web") {
   }
 }
 
-export { auth };
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+let db;
+if (Platform.OS === "web") {
+  db = getFirestore(app);
+} else {
+  try {
+    db = initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+    });
+  } catch {
+    db = getFirestore(app);
+  }
+}
+
+export { auth, db };
 
 export default app;

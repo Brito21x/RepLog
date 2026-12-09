@@ -1,14 +1,250 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  addDoc,
+  Timestamp,
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
+  setDoc,
 } from "firebase/firestore";
-import { db } from "./firebaseConfig";
+import { AppState } from "react-native";
+import { formatarDataHora } from "../utilitarios/formatarData";
+import { auth, db } from "./firebaseConfig";
+
+const CATEGORIAS = ["push", "pull", "legs", "upper", "partilhados"];
+
+const PREFIXO_SERIE = {
+  push: "Set_Push",
+  pull: "Set_Pull",
+  legs: "Set_Pernas",
+  upper: "Set_Upper",
+  partilhados: "Set_Partilhado",
+};
+
+const chaveFilaPendente = (uid) => `@replog_fila_pendente_v2_${uid}`;
+const chaveCacheLocal = (uid) => `@replog_cache_series_v2_${uid}`;
+
+const ouvintesLocais = new Set();
+const seriesOtimistas = new Map();
+
+function notificarOuvintesLocais() {
+  for (const fn of ouvintesLocais) {
+    fn();
+  }
+}
+
+export function gerarIdMaquina(nomeMaquina) {
+  return (nomeMaquina || "Maquina")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+function extrairNumeroSerie(id, prefixo) {
+  const regex = new RegExp(`^${prefixo}_(\\d+)$`);
+  const match = String(id || "").match(regex);
+  return match ? parseInt(match[1], 10) : 0;
+}
+
+export function traduzirErroFirestore(erro) {
+  const codigo = erro?.code || "";
+  if (codigo === "permission-denied") {
+    return "Sem permissão no Firestore (permission-denied). Ativa as regras de leitura/escrita na Consola do Firebase.";
+  }
+  if (codigo === "unavailable") {
+    return "Sem ligação ao servidor Firestore. Os dados serão guardados localmente e enviados assim que houver internet.";
+  }
+  if (codigo === "failed-precondition") {
+    return (
+      "O Firestore precisa de configuração adicional (" +
+      (erro?.message || codigo) +
+      ")."
+    );
+  }
+  return erro?.message
+    ? `${codigo ? codigo + ": " : ""}${erro.message}`
+    : "Erro desconhecido no Firestore.";
+}
+
+async function lerJsonStorage(chave, padrao = []) {
+  try {
+    const bruto = await AsyncStorage.getItem(chave);
+    return bruto ? JSON.parse(bruto) : padrao;
+  } catch {
+    return padrao;
+  }
+}
+
+async function gravarJsonStorage(chave, valor) {
+  try {
+    await AsyncStorage.setItem(chave, JSON.stringify(valor));
+  } catch {
+    // Ignorar falhas pontuais de escrita em cache
+  }
+}
+
+function comTimeout(promessa, ms = 7000) {
+  return Promise.race([
+    promessa,
+    new Promise((_, rejeitar) =>
+      setTimeout(() => {
+        const erroTimeout = new Error(
+          "Tempo limite excedido ao contactar o servidor."
+        );
+        erroTimeout.code = "unavailable";
+        rejeitar(erroTimeout);
+      }, ms)
+    ),
+  ]);
+}
+
+async function proximoIdSerie(utilizadorId, colecaoPasta, maquinaId) {
+  const prefixo = PREFIXO_SERIE[colecaoPasta] || "Set_Treino";
+  let maiorNumero = 0;
+
+  try {
+    const seriesRef = collection(
+      db,
+      "utilizadores",
+      utilizadorId,
+      colecaoPasta,
+      maquinaId,
+      "series"
+    );
+    const snap = await comTimeout(getDocs(seriesRef), 4000);
+    snap.forEach((d) => {
+      const n = extrairNumeroSerie(d.id, prefixo);
+      if (n > maiorNumero) maiorNumero = n;
+    });
+  } catch {
+    // Se estiver offline, usa a cache local + fila pendente
+    const cache = await lerJsonStorage(chaveCacheLocal(utilizadorId), []);
+    for (const item of cache) {
+      if (
+        (item.colecaoPasta || item.categoria) === colecaoPasta &&
+        item.maquinaId === maquinaId
+      ) {
+        const n = extrairNumeroSerie(item.id, prefixo);
+        if (n > maiorNumero) maiorNumero = n;
+      }
+    }
+  }
+
+  const fila = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+  for (const item of fila) {
+    if (
+      (item.colecaoPasta || item.categoria) === colecaoPasta &&
+      item.maquinaId === maquinaId
+    ) {
+      const n = extrairNumeroSerie(item.serieNomeId || item.id, prefixo);
+      if (n > maiorNumero) maiorNumero = n;
+    }
+  }
+
+  const proximo = String(maiorNumero + 1).padStart(2, "0");
+  return `${prefixo}_${proximo}`;
+}
+
+async function enviarDocumentoFirestore(utilizadorId, serie, serieIdForcado) {
+  const userAtual = auth.currentUser;
+  const utilizadorRef = doc(db, "utilizadores", utilizadorId);
+  const colecaoPasta = serie.colecaoPasta || serie.categoria;
+  const maquinaId = serie.maquinaId || gerarIdMaquina(serie.maquina);
+
+  const [serieId] = await Promise.all([
+    serieIdForcado ||
+      serie.serieNomeId ||
+      proximoIdSerie(utilizadorId, colecaoPasta, maquinaId),
+    setDoc(
+      utilizadorRef,
+      {
+        nome:
+          userAtual?.displayName ||
+          (userAtual?.email ? userAtual.email.split("@")[0] : "Atleta"),
+        email: userAtual?.email || "",
+        atualizadoEm: Timestamp.fromMillis(serie.criadoEmMs),
+      },
+      { merge: true }
+    ),
+    setDoc(
+      doc(db, "utilizadores", utilizadorId, colecaoPasta, maquinaId),
+      {
+        maquina: serie.maquina,
+        categoria: serie.categoria,
+        partilhado: Boolean(serie.partilhado),
+        atualizadoEm: Timestamp.fromMillis(serie.criadoEmMs),
+      },
+      { merge: true }
+    ),
+  ]);
+
+  const serieDocRef = doc(
+    db,
+    "utilizadores",
+    utilizadorId,
+    colecaoPasta,
+    maquinaId,
+    "series",
+    serieId
+  );
+
+  await setDoc(serieDocRef, {
+    categoria: serie.categoria,
+    colecaoPasta,
+    partilhado: Boolean(serie.partilhado),
+    maquina: serie.maquina,
+    maquinaId,
+    repeticoes: Number(serie.repeticoes),
+    carga: Number(serie.carga) || 0,
+    nota: serie.nota || "",
+    dataHora: serie.dataHora || formatarDataHora(serie.criadoEmMs),
+    criadoEmMs: serie.criadoEmMs,
+    criadoEm: Timestamp.fromMillis(serie.criadoEmMs),
+  });
+
+  return serieId;
+}
+
+let aSincronizar = false;
+
+export async function sincronizarFilaPendente(utilizadorId) {
+  if (!utilizadorId || aSincronizar) return 0;
+
+  const fila = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+  if (fila.length === 0) return 0;
+
+  aSincronizar = true;
+  let enviados = 0;
+  const restantes = [];
+
+  try {
+    for (const item of fila) {
+      try {
+        await comTimeout(
+          enviarDocumentoFirestore(utilizadorId, item, item.serieNomeId),
+          7000
+        );
+        enviados += 1;
+      } catch (erro) {
+        if (erro?.code === "permission-denied") {
+          restantes.push(item);
+          break;
+        }
+        restantes.push(item);
+      }
+    }
+
+    await gravarJsonStorage(chaveFilaPendente(utilizadorId), restantes);
+    if (enviados > 0) {
+      notificarOuvintesLocais();
+    }
+    return enviados;
+  } finally {
+    aSincronizar = false;
+  }
+}
 
 export function subscreverSeriesUtilizador(
   utilizadorId,
@@ -17,50 +253,228 @@ export function subscreverSeriesUtilizador(
 ) {
   if (!utilizadorId) return () => {};
 
-  const seriesRef = collection(db, "users", utilizadorId, "sets");
-  const consulta = query(seriesRef, orderBy("createdAtMs", "desc"));
+  const seriesPorMaquina = new Map();
+  const subscricoesMaquinas = new Map();
+  let jaRecebeuNuvem = false;
 
-  return onSnapshot(
-    consulta,
-    (snapshot) => {
-      const itens = snapshot.docs.map((docSnap) => ({
-        id: docSnap.id,
-        ...docSnap.data(),
-      }));
-      aoReceberDados(itens);
-    },
-    (erro) => {
-      if (aoOcorrerErro) aoOcorrerErro(erro);
+  const emitirCombinado = async () => {
+    const pendentes = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+    let itensNuvem = [];
+
+    if (jaRecebeuNuvem) {
+      for (const lista of seriesPorMaquina.values()) {
+        itensNuvem.push(...lista);
+      }
+      await gravarJsonStorage(chaveCacheLocal(utilizadorId), itensNuvem);
+    } else {
+      itensNuvem = await lerJsonStorage(chaveCacheLocal(utilizadorId), []);
     }
-  );
+
+    const timestampsNuvem = new Set(itensNuvem.map((i) => i.criadoEmMs));
+    const otimistasAtivos = [];
+    for (const [tempId, opt] of seriesOtimistas.entries()) {
+      if (timestampsNuvem.has(opt.criadoEmMs)) {
+        seriesOtimistas.delete(tempId);
+      } else {
+        otimistasAtivos.push(opt);
+      }
+    }
+
+    const combinados = [
+      ...otimistasAtivos,
+      ...pendentes.map((p) => ({ ...p, pendenteSincronizacao: true })),
+      ...itensNuvem,
+    ].sort((a, b) => (b.criadoEmMs || 0) - (a.criadoEmMs || 0));
+
+    aoReceberDados(combinados);
+  };
+
+  emitirCombinado();
+  sincronizarFilaPendente(utilizadorId);
+
+  const ouvinteLocal = () => {
+    emitirCombinado();
+  };
+  ouvintesLocais.add(ouvinteLocal);
+
+  const subscricaoAppState = AppState.addEventListener("change", (estado) => {
+    if (estado === "active") {
+      sincronizarFilaPendente(utilizadorId);
+    }
+  });
+
+  const intervaloSync = setInterval(() => {
+    sincronizarFilaPendente(utilizadorId);
+  }, 15000);
+
+  const canceladoresCategorias = CATEGORIAS.map((categoria) => {
+    const catRef = collection(db, "utilizadores", utilizadorId, categoria);
+
+    return onSnapshot(
+      catRef,
+      (catSnapshot) => {
+        jaRecebeuNuvem = true;
+        const chavesAtuais = new Set();
+
+        catSnapshot.docs.forEach((maquinaDoc) => {
+          const chave = `${categoria}/${maquinaDoc.id}`;
+          chavesAtuais.add(chave);
+
+          if (!subscricoesMaquinas.has(chave)) {
+            const seriesRef = collection(
+              db,
+              "utilizadores",
+              utilizadorId,
+              categoria,
+              maquinaDoc.id,
+              "series"
+            );
+
+            const cancelarSeries = onSnapshot(
+              seriesRef,
+              (seriesSnapshot) => {
+                const lista = seriesSnapshot.docs.map((docSnap) => ({
+                  id: docSnap.id,
+                  maquinaId: maquinaDoc.id,
+                  ...docSnap.data(),
+                  pendenteSincronizacao: false,
+                }));
+                seriesPorMaquina.set(chave, lista);
+                emitirCombinado();
+              },
+              (erro) => {
+                if (aoOcorrerErro) aoOcorrerErro(erro);
+              }
+            );
+
+            subscricoesMaquinas.set(chave, cancelarSeries);
+          }
+        });
+
+        for (const [chave, cancelar] of subscricoesMaquinas.entries()) {
+          if (chave.startsWith(`${categoria}/`) && !chavesAtuais.has(chave)) {
+            cancelar();
+            subscricoesMaquinas.delete(chave);
+            seriesPorMaquina.delete(chave);
+          }
+        }
+
+        emitirCombinado();
+        if (!catSnapshot.metadata.fromCache) {
+          sincronizarFilaPendente(utilizadorId);
+        }
+      },
+      (erro) => {
+        emitirCombinado();
+        if (aoOcorrerErro) aoOcorrerErro(erro);
+      }
+    );
+  });
+
+  return () => {
+    canceladoresCategorias.forEach((cancelar) => cancelar());
+    subscricoesMaquinas.forEach((cancelar) => cancelar());
+    subscricoesMaquinas.clear();
+    ouvintesLocais.delete(ouvinteLocal);
+    subscricaoAppState.remove();
+    clearInterval(intervaloSync);
+  };
 }
 
 export async function adicionarSerieTreino(
   utilizadorId,
-  { categoria, maquina, repeticoes, carga = 0, nota = "" }
+  { categoria, maquina, repeticoes, carga = 0, nota = "", partilhado = false }
 ) {
   if (!utilizadorId) {
     throw new Error("Utilizador não autenticado.");
   }
 
-  const seriesRef = collection(db, "users", utilizadorId, "sets");
   const agoraMs = Date.now();
+  const maquinaLimpa = maquina.trim();
+  const maquinaId = gerarIdMaquina(maquinaLimpa);
+  const colecaoPasta = partilhado ? "partilhados" : categoria;
 
-  const docRef = await addDoc(seriesRef, {
-    category: categoria,
-    machine: maquina.trim(),
-    reps: Number(repeticoes),
-    weight: Number(carga) || 0,
-    note: nota.trim(),
-    createdAtMs: agoraMs,
-    createdAt: serverTimestamp(),
+  const serie = {
+    categoria,
+    colecaoPasta,
+    partilhado: Boolean(partilhado),
+    maquina: maquinaLimpa,
+    maquinaId,
+    repeticoes: Number(repeticoes),
+    carga: Number(carga) || 0,
+    nota: nota.trim(),
+    dataHora: formatarDataHora(agoraMs),
+    criadoEmMs: agoraMs,
+  };
+
+  const tempId = `otimista_${agoraMs}_${Math.random().toString(36).slice(2, 6)}`;
+  seriesOtimistas.set(tempId, {
+    id: tempId,
+    ...serie,
+    pendenteSincronizacao: false,
   });
+  notificarOuvintesLocais();
 
-  return docRef.id;
+  try {
+    const id = await comTimeout(
+      enviarDocumentoFirestore(utilizadorId, serie),
+      7000
+    );
+    setTimeout(() => {
+      if (seriesOtimistas.has(tempId)) {
+        seriesOtimistas.delete(tempId);
+        notificarOuvintesLocais();
+      }
+    }, 1500);
+    return { id, sincronizado: true };
+  } catch (erro) {
+    seriesOtimistas.delete(tempId);
+    if (erro?.code === "permission-denied") {
+      notificarOuvintesLocais();
+      throw erro;
+    }
+
+    const serieNomeId = await proximoIdSerie(
+      utilizadorId,
+      colecaoPasta,
+      maquinaId
+    );
+    const localId = `local_${agoraMs}_${Math.random().toString(36).slice(2, 7)}`;
+    const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+    await gravarJsonStorage(chaveFilaPendente(utilizadorId), [
+      { id: localId, serieNomeId, ...serie },
+      ...filaAtual,
+    ]);
+    notificarOuvintesLocais();
+    return { id: localId, sincronizado: false };
+  }
 }
 
-export async function apagarSerieTreino(utilizadorId, serieId) {
+export async function apagarSerieTreino(
+  utilizadorId,
+  serieId,
+  colecaoOuCategoria,
+  maquinaOuId
+) {
   if (!utilizadorId || !serieId) return;
-  const serieDocRef = doc(db, "users", utilizadorId, "sets", serieId);
+
+  if (String(serieId).startsWith("local_")) {
+    const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+    const novaFila = filaAtual.filter((item) => item.id !== serieId);
+    await gravarJsonStorage(chaveFilaPendente(utilizadorId), novaFila);
+    notificarOuvintesLocais();
+    return;
+  }
+
+  const maquinaId = gerarIdMaquina(maquinaOuId);
+  const serieDocRef = doc(
+    db,
+    "utilizadores",
+    utilizadorId,
+    colecaoOuCategoria,
+    maquinaId,
+    "series",
+    serieId
+  );
   await deleteDoc(serieDocRef);
 }

@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert } from "react-native";
 import { PAINEIS_TREINO } from "../../constantes/treinos";
 import { useAuth } from "../../context/AuthContext";
-import { subscreverSeriesUtilizador } from "../../services/treinoService";
+import {
+  subscreverSeriesUtilizador,
+  traduzirErroFirestore,
+} from "../../services/treinoService";
 import {
   eHoje,
   formatarCabecalhoHoje,
@@ -12,10 +15,17 @@ import {
 export function useEcraInicial() {
   const { utilizador, terminarSessao } = useAuth();
   const [series, setSeries] = useState([]);
+  const [modalSaidaVisivel, setModalSaidaVisivel] = useState(false);
 
   useEffect(() => {
     if (!utilizador?.uid) return;
-    const cancelar = subscreverSeriesUtilizador(utilizador.uid, setSeries);
+    const cancelar = subscreverSeriesUtilizador(
+      utilizador.uid,
+      setSeries,
+      (erro) => {
+        Alert.alert("Erro de ligação", traduzirErroFirestore(erro));
+      }
+    );
     return cancelar;
   }, [utilizador?.uid]);
 
@@ -30,33 +40,33 @@ export function useEcraInicial() {
   }, [utilizador]);
 
   const seriesHoje = useMemo(
-    () => series.filter((item) => eHoje(item.createdAtMs || item.createdAt)),
+    () => series.filter((item) => eHoje(item.criadoEmMs || item.criadoEm)),
     [series]
   );
 
   const estatisticasPaineis = useMemo(() => {
     const mapa = {};
     for (const painel of PAINEIS_TREINO) {
-      const seriesPainel = series.filter((s) => s.category === painel.id);
+      const seriesPainel = series.filter((s) => s.categoria === painel.id);
       const seriesHojePainel = seriesHoje.filter(
-        (s) => s.category === painel.id
+        (s) => s.categoria === painel.id
       );
       mapa[painel.id] = {
         total: seriesPainel.length,
         hoje: seriesHojePainel.length,
         ultimaHora: seriesPainel[0]
-          ? formatarHora(seriesPainel[0].createdAtMs || seriesPainel[0].createdAt)
+          ? formatarHora(seriesPainel[0].criadoEmMs || seriesPainel[0].criadoEm)
           : null,
       };
     }
     return mapa;
   }, [series, seriesHoje]);
 
+  const abrirModalSaida = () => setModalSaidaVisivel(true);
+  const fecharModalSaida = () => setModalSaidaVisivel(false);
   const confirmarSaida = () => {
-    Alert.alert("Terminar sessão", "Queres sair da tua conta?", [
-      { text: "Cancelar", style: "cancel" },
-      { text: "Sair", style: "destructive", onPress: terminarSessao },
-    ]);
+    setModalSaidaVisivel(false);
+    terminarSessao();
   };
 
   return {
@@ -65,9 +75,12 @@ export function useEcraInicial() {
     totalSeriesHoje: seriesHoje.length,
     totalSeries: series.length,
     horaUltimaSerie: series[0]
-      ? formatarHora(series[0].createdAtMs || series[0].createdAt)
+      ? formatarHora(series[0].criadoEmMs || series[0].criadoEm)
       : "--:--",
     estatisticasPaineis,
+    modalSaidaVisivel,
+    abrirModalSaida,
+    fecharModalSaida,
     confirmarSaida,
   };
 }

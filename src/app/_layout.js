@@ -15,10 +15,10 @@ function NavegadorRaiz() {
     if (aCarregar) return;
 
     const emRotaAutenticacao =
-      segmentos[0] === "entrar" || segmentos[0] === "registar";
+      segmentos[0] === "login" || segmentos[0] === "registo";
 
     if (!utilizador && !emRotaAutenticacao) {
-      router.replace("/entrar");
+      router.replace("/login");
     } else if (utilizador && emRotaAutenticacao) {
       router.replace("/");
     }

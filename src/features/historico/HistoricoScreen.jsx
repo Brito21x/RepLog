@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import {
   ScrollView,
   StyleSheet,
@@ -8,42 +8,49 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Cabecalho } from "../../components/Cabecalho";
+import { ModalConfirmacao } from "../../components/ModalConfirmacao";
 import { CORES, SOMBRAS } from "../../constantes/tema";
 import { obterPainelPorId } from "../../constantes/treinos";
 import {
+  formatarDataHora,
   formatarEtiquetaDia,
-  formatarHora,
 } from "../../utilitarios/formatarData";
 import { useHistorico } from "./useHistorico";
 
 export default function HistoricoScreen() {
-  const { categoria } = useLocalSearchParams();
-  const router = useRouter();
+  const { categoria, maquina } = useLocalSearchParams();
   const {
     filtros,
     filtroSelecionado,
     setFiltroSelecionado,
+    filtroMaquina,
+    limparFiltroMaquina,
     agrupadasPorDia,
+    serieParaApagar,
+    pedirRemocao,
+    cancelarRemocao,
     confirmarRemocao,
-  } = useHistorico(categoria);
+  } = useHistorico(categoria, maquina);
 
   return (
     <SafeAreaView style={estilos.contentor}>
-      <View style={estilos.cabecalho}>
-        <TouchableOpacity
-          style={estilos.botaoIcone}
-          onPress={() => router.back()}
-          activeOpacity={0.75}
-        >
-          <Ionicons
-            name="arrow-back"
-            size={20}
-            color={CORES.textoPrincipal}
-          />
-        </TouchableOpacity>
-        <Text style={estilos.tituloCabecalho}>Histórico</Text>
-        <View style={estilos.espacadorCabecalho} />
-      </View>
+      <Cabecalho titulo="Histórico" />
+
+      {filtroMaquina ? (
+        <View style={estilos.bannerFiltroMaquina}>
+          <Text style={estilos.textoFiltroMaquina} numberOfLines={1}>
+            Exercício: {filtroMaquina}
+          </Text>
+          <TouchableOpacity
+            onPress={limparFiltroMaquina}
+            style={estilos.botaoLimparFiltro}
+            activeOpacity={0.75}
+          >
+            <Text style={estilos.textoLimparFiltro}>Ver todos</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <View>
         <ScrollView
@@ -111,9 +118,12 @@ export default function HistoricoScreen() {
               </View>
 
               {seriesDia.map((item) => {
-                const painel = obterPainelPorId(item.category);
+                const painel = obterPainelPorId(item.categoria);
                 return (
-                  <View key={item.id} style={estilos.cartaoHistorico}>
+                  <View
+                    key={`${item.categoria}_${item.maquinaId || item.maquina}_${item.id}_${item.criadoEmMs || ""}`}
+                    style={estilos.cartaoHistorico}
+                  >
                     <View style={estilos.topoCartao}>
                       <View
                         style={[
@@ -137,28 +147,29 @@ export default function HistoricoScreen() {
                           color={CORES.textoSuave}
                         />
                         <Text style={estilos.textoHora}>
-                          {formatarHora(item.createdAtMs || item.createdAt)}
+                          {formatarDataHora(item.criadoEmMs || item.criadoEm)}
+                          {item.pendenteSincronizacao ? " • Pendente" : ""}
                         </Text>
                       </View>
                     </View>
 
                     <View style={estilos.corpoCartao}>
                       <View style={estilos.infoCartao}>
-                        <Text style={estilos.tituloMaquina}>{item.machine}</Text>
+                        <Text style={estilos.tituloMaquina}>{item.maquina}</Text>
                         <Text style={estilos.textoMetricas}>
-                          {item.reps} repetições{" "}
-                          {item.weight > 0
-                            ? `• ${item.weight} kg`
+                          {item.repeticoes} repetições{" "}
+                          {item.carga > 0
+                            ? `• ${item.carga} kg`
                             : "• Peso corporal"}
                         </Text>
-                        {item.note ? (
-                          <Text style={estilos.textoNota}>{item.note}</Text>
+                        {item.nota ? (
+                          <Text style={estilos.textoNota}>{item.nota}</Text>
                         ) : null}
                       </View>
 
                       <TouchableOpacity
                         style={estilos.botaoApagar}
-                        onPress={() => confirmarRemocao(item)}
+                        onPress={() => pedirRemocao(item)}
                         activeOpacity={0.75}
                       >
                         <Ionicons
@@ -175,6 +186,20 @@ export default function HistoricoScreen() {
           ))
         )}
       </ScrollView>
+
+      <ModalConfirmacao
+        visivel={Boolean(serieParaApagar)}
+        titulo="Remover registo"
+        mensagem={
+          serieParaApagar
+            ? `Queres apagar ${serieParaApagar.repeticoes} repetições em ${serieParaApagar.maquina}?`
+            : ""
+        }
+        textoConfirmar="Apagar"
+        tipo="perigo"
+        aoCancelar={cancelarRemocao}
+        aoConfirmar={confirmarRemocao}
+      />
     </SafeAreaView>
   );
 }
@@ -184,31 +209,36 @@ const estilos = StyleSheet.create({
     flex: 1,
     backgroundColor: CORES.fundo,
   },
-  cabecalho: {
+  bannerFiltroMaquina: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
-  botaoIcone: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
     backgroundColor: CORES.superficie,
     borderWidth: 1,
     borderColor: CORES.borda,
-    alignItems: "center",
-    justifyContent: "center",
-    ...SOMBRAS.suave,
+    borderRadius: 14,
+    marginHorizontal: 20,
+    marginBottom: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  tituloCabecalho: {
-    fontSize: 20,
-    fontWeight: "800",
+  textoFiltroMaquina: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: "700",
     color: CORES.textoPrincipal,
+    marginRight: 10,
   },
-  espacadorCabecalho: {
-    width: 42,
+  botaoLimparFiltro: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: CORES.superficieSuave,
+  },
+  textoLimparFiltro: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: CORES.textoPrincipal,
   },
   linhaFiltros: {
     paddingHorizontal: 20,
