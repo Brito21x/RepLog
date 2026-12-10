@@ -100,6 +100,39 @@ function comTimeout(promessa, ms = 7000) {
   ]);
 }
 
+async function proximoIdSerieLocal(utilizadorId, colecaoPasta, maquinaId) {
+  const prefixo = PREFIXO_SERIE[colecaoPasta] || "Set_Treino";
+  let maiorNumero = 0;
+
+  const [cache, fila] = await Promise.all([
+    lerJsonStorage(chaveCacheLocal(utilizadorId), []),
+    lerJsonStorage(chaveFilaPendente(utilizadorId), []),
+  ]);
+
+  for (const item of cache) {
+    if (
+      (item.colecaoPasta || item.categoria) === colecaoPasta &&
+      item.maquinaId === maquinaId
+    ) {
+      const n = extrairNumeroSerie(item.id, prefixo);
+      if (n > maiorNumero) maiorNumero = n;
+    }
+  }
+
+  for (const item of fila) {
+    if (
+      (item.colecaoPasta || item.categoria) === colecaoPasta &&
+      item.maquinaId === maquinaId
+    ) {
+      const n = extrairNumeroSerie(item.serieNomeId || item.id, prefixo);
+      if (n > maiorNumero) maiorNumero = n;
+    }
+  }
+
+  const proximo = String(maiorNumero + 1).padStart(2, "0");
+  return `${prefixo}_${proximo}`;
+}
+
 async function proximoIdSerie(utilizadorId, colecaoPasta, maquinaId) {
   const prefixo = PREFIXO_SERIE[colecaoPasta] || "Set_Treino";
   let maiorNumero = 0;
@@ -119,17 +152,7 @@ async function proximoIdSerie(utilizadorId, colecaoPasta, maquinaId) {
       if (n > maiorNumero) maiorNumero = n;
     });
   } catch {
-    // Se estiver offline, usa a cache local + fila pendente
-    const cache = await lerJsonStorage(chaveCacheLocal(utilizadorId), []);
-    for (const item of cache) {
-      if (
-        (item.colecaoPasta || item.categoria) === colecaoPasta &&
-        item.maquinaId === maquinaId
-      ) {
-        const n = extrairNumeroSerie(item.id, prefixo);
-        if (n > maiorNumero) maiorNumero = n;
-      }
-    }
+    return proximoIdSerieLocal(utilizadorId, colecaoPasta, maquinaId);
   }
 
   const fila = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
@@ -216,31 +239,36 @@ export async function sincronizarFilaPendente(utilizadorId) {
   if (fila.length === 0) return 0;
 
   aSincronizar = true;
-  let enviados = 0;
-  const restantes = [];
+  const idsEnviados = new Set();
 
   try {
-    for (const item of fila) {
+    for (const item of [...fila].reverse()) {
       try {
         await comTimeout(
           enviarDocumentoFirestore(utilizadorId, item, item.serieNomeId),
-          7000
+          5000
         );
-        enviados += 1;
+        idsEnviados.add(item.id);
       } catch (erro) {
         if (erro?.code === "permission-denied") {
-          restantes.push(item);
           break;
         }
-        restantes.push(item);
       }
     }
 
-    await gravarJsonStorage(chaveFilaPendente(utilizadorId), restantes);
-    if (enviados > 0) {
+    if (idsEnviados.size > 0) {
+      const filaMaisRecente = await lerJsonStorage(
+        chaveFilaPendente(utilizadorId),
+        []
+      );
+      const restantes = filaMaisRecente.filter(
+        (item) => !idsEnviados.has(item.id)
+      );
+      await gravarJsonStorage(chaveFilaPendente(utilizadorId), restantes);
       notificarOuvintesLocais();
     }
-    return enviados;
+
+    return idsEnviados.size;
   } finally {
     aSincronizar = false;
   }
@@ -416,48 +444,23 @@ export async function adicionarSerieTreino(
     criadoEmMs: agoraMs,
   };
 
-  const tempId = `otimista_${agoraMs}_${Math.random().toString(36).slice(2, 6)}`;
-  seriesOtimistas.set(tempId, {
-    id: tempId,
+  const serieNomeId = await proximoIdSerieLocal(
     utilizadorId,
-    ...serie,
-    pendenteSincronizacao: false,
-  });
+    colecaoPasta,
+    maquinaId
+  );
+  const localId = `local_${agoraMs}_${Math.random().toString(36).slice(2, 7)}`;
+  const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+  await gravarJsonStorage(chaveFilaPendente(utilizadorId), [
+    { id: localId, serieNomeId, ...serie },
+    ...filaAtual,
+  ]);
   notificarOuvintesLocais();
 
-  try {
-    const id = await comTimeout(
-      enviarDocumentoFirestore(utilizadorId, serie),
-      7000
-    );
-    setTimeout(() => {
-      if (seriesOtimistas.has(tempId)) {
-        seriesOtimistas.delete(tempId);
-        notificarOuvintesLocais();
-      }
-    }, 15000);
-    return { id, sincronizado: true };
-  } catch (erro) {
-    seriesOtimistas.delete(tempId);
-    if (erro?.code === "permission-denied") {
-      notificarOuvintesLocais();
-      throw erro;
-    }
+  // Tenta sincronizar em segundo plano sem bloquear a interface
+  sincronizarFilaPendente(utilizadorId);
 
-    const serieNomeId = await proximoIdSerie(
-      utilizadorId,
-      colecaoPasta,
-      maquinaId
-    );
-    const localId = `local_${agoraMs}_${Math.random().toString(36).slice(2, 7)}`;
-    const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
-    await gravarJsonStorage(chaveFilaPendente(utilizadorId), [
-      { id: localId, serieNomeId, ...serie },
-      ...filaAtual,
-    ]);
-    notificarOuvintesLocais();
-    return { id: localId, sincronizado: false };
-  }
+  return { id: localId, sincronizado: false };
 }
 
 export async function apagarSerieTreino(

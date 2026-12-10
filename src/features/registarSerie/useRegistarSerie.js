@@ -114,7 +114,7 @@ export function useRegistarSerie(categoria, exercicioId) {
 
     try {
       setAGuardar(true);
-      const resultado = await adicionarSerieTreino(utilizador.uid, {
+      await adicionarSerieTreino(utilizador.uid, {
         categoria: painel.id,
         maquina: nomeExercicio,
         repeticoes: repsNumerico,
@@ -123,13 +123,9 @@ export function useRegistarSerie(categoria, exercicioId) {
         partilhado: ePartilhado,
       });
       setNota("");
-      if (resultado?.sincronizado) {
-        mostrarAviso(
-          `Série registada: ${repsNumerico} reps${cargaNumerica > 0 ? ` • ${cargaNumerica} kg` : ""}`
-        );
-      } else {
-        mostrarAviso("Guardada no telemóvel (sem internet)");
-      }
+      mostrarAviso(
+        `Série registada: ${repsNumerico} reps${cargaNumerica > 0 ? ` • ${cargaNumerica} kg` : ""}`
+      );
     } catch (erro) {
       Alert.alert("Erro ao guardar", traduzirErroFirestore(erro));
     } finally {
@@ -140,7 +136,7 @@ export function useRegistarSerie(categoria, exercicioId) {
   const repetirSerie = async (item) => {
     if (!utilizador?.uid) return;
     try {
-      const resultado = await adicionarSerieTreino(utilizador.uid, {
+      await adicionarSerieTreino(utilizador.uid, {
         categoria: painel.id,
         maquina: item.maquina,
         repeticoes: item.repeticoes,
@@ -148,13 +144,9 @@ export function useRegistarSerie(categoria, exercicioId) {
         nota: item.nota || "",
         partilhado: ePartilhado,
       });
-      if (resultado?.sincronizado) {
-        mostrarAviso(
-          `Série repetida: ${item.repeticoes} reps${item.carga > 0 ? ` • ${item.carga} kg` : ""}`
-        );
-      } else {
-        mostrarAviso("Guardada no telemóvel (sem internet)");
-      }
+      mostrarAviso(
+        `Série repetida: ${item.repeticoes} reps${item.carga > 0 ? ` • ${item.carga} kg` : ""}`
+      );
     } catch (erro) {
       Alert.alert("Erro", traduzirErroFirestore(erro));
     }
