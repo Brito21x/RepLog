@@ -31,6 +31,9 @@ const chaveCacheMaquinas = (uid) => `@replog_cache_maquinas_v1_${uid}`;
 
 const ouvintesLocais = new Set();
 const seriesOtimistas = new Map();
+const apagadosOtimistas = new Map();
+const idsLocalCancelados = new Set();
+const ultimoNumeroPorMaquina = new Map();
 
 function notificarOuvintesLocais() {
   for (const fn of ouvintesLocais) {
@@ -133,7 +136,23 @@ async function proximoIdSerieLocal(utilizadorId, colecaoPasta, maquinaId) {
     }
   }
 
-  const proximo = String(maiorNumero + 1).padStart(2, "0");
+  for (const opt of seriesOtimistas.values()) {
+    if (
+      (opt.colecaoPasta || opt.categoria) === colecaoPasta &&
+      opt.maquinaId === maquinaId
+    ) {
+      const n = extrairNumeroSerie(opt.serieNomeId || opt.id, prefixo);
+      if (n > maiorNumero) maiorNumero = n;
+    }
+  }
+
+  const chaveMaquina = `${colecaoPasta}/${maquinaId}`;
+  const ultimoMem = ultimoNumeroPorMaquina.get(chaveMaquina) || 0;
+  if (ultimoMem > maiorNumero) maiorNumero = ultimoMem;
+
+  const proximoNum = maiorNumero + 1;
+  ultimoNumeroPorMaquina.set(chaveMaquina, proximoNum);
+  const proximo = String(proximoNum).padStart(2, "0");
   return `${prefixo}_${proximo}`;
 }
 
@@ -170,7 +189,23 @@ async function proximoIdSerie(utilizadorId, colecaoPasta, maquinaId) {
     }
   }
 
-  const proximo = String(maiorNumero + 1).padStart(2, "0");
+  for (const opt of seriesOtimistas.values()) {
+    if (
+      (opt.colecaoPasta || opt.categoria) === colecaoPasta &&
+      opt.maquinaId === maquinaId
+    ) {
+      const n = extrairNumeroSerie(opt.serieNomeId || opt.id, prefixo);
+      if (n > maiorNumero) maiorNumero = n;
+    }
+  }
+
+  const chaveMaquina = `${colecaoPasta}/${maquinaId}`;
+  const ultimoMem = ultimoNumeroPorMaquina.get(chaveMaquina) || 0;
+  if (ultimoMem > maiorNumero) maiorNumero = ultimoMem;
+
+  const proximoNum = maiorNumero + 1;
+  ultimoNumeroPorMaquina.set(chaveMaquina, proximoNum);
+  const proximo = String(proximoNum).padStart(2, "0");
   return `${prefixo}_${proximo}`;
 }
 
@@ -259,11 +294,32 @@ export async function sincronizarFilaPendente(utilizadorId) {
 
   try {
     for (const item of [...fila].reverse()) {
+      if (idsLocalCancelados.has(item.id)) {
+        idsEnviados.add(item.id);
+        continue;
+      }
       try {
         const serieIdFinal = await comTimeout(
           enviarDocumentoFirestore(utilizadorId, item, item.serieNomeId),
-          5000
+          12000
         );
+        if (idsLocalCancelados.has(item.id)) {
+          const colecaoPasta = item.colecaoPasta || item.categoria;
+          const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
+          await deleteDoc(
+            doc(
+              db,
+              "utilizadores",
+              utilizadorId,
+              colecaoPasta,
+              maquinaId,
+              "series",
+              serieIdFinal
+            )
+          ).catch(() => {});
+          idsEnviados.add(item.id);
+          continue;
+        }
         // Mantém em memória até o snapshot da nuvem confirmar a série por criadoEmMs
         const optId = `otimista_${item.criadoEmMs}_${serieIdFinal}`;
         seriesOtimistas.set(optId, {
@@ -337,7 +393,7 @@ export async function sincronizarFilaPendente(utilizadorId) {
           "series",
           apagar.serieId
         );
-        await comTimeout(deleteDoc(serieDocRef), 5000);
+        await comTimeout(deleteDoc(serieDocRef), 12000);
         const maquinaDocRef = doc(
           db,
           "utilizadores",
@@ -351,8 +407,9 @@ export async function sincronizarFilaPendente(utilizadorId) {
             { atualizadoEm: serverTimestamp() },
             { merge: true }
           ),
-          5000
+          12000
         );
+        apagadosOtimistas.set(apagar.chaveUnica, utilizadorId);
         apagadosEnviados.add(apagar.chaveUnica);
       } catch (erro) {
         if (erro?.code === "permission-denied") {
@@ -507,7 +564,27 @@ export function subscreverSeriesUtilizador(
     const mapaEdicoes = new Map(
       edicoesPendentes.map((e) => [e.chaveUnica, e])
     );
-    const chavesApagar = new Set(apagarPendentes.map((a) => a.chaveUnica));
+    const chavesNuvem = new Set(
+      itensNuvem.map((item) => {
+        const colecaoPasta =
+          item.colecaoPasta ||
+          (item.partilhado ? "partilhados" : item.categoria);
+        const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
+        return `${colecaoPasta}_${maquinaId}_${item.id}`;
+      })
+    );
+    for (const [chaveApagada, uidApagado] of apagadosOtimistas.entries()) {
+      if (uidApagado === utilizadorId && !chavesNuvem.has(chaveApagada)) {
+        apagadosOtimistas.delete(chaveApagada);
+      }
+    }
+
+    const chavesApagar = new Set([
+      ...apagarPendentes.map((a) => a.chaveUnica),
+      ...Array.from(apagadosOtimistas.entries())
+        .filter(([, uid]) => uid === utilizadorId)
+        .map(([k]) => k),
+    ]);
 
     const aplicarEdicaoEApagar = (lista) =>
       lista
@@ -604,6 +681,13 @@ export function subscreverSeriesUtilizador(
 
           const atualizadoEmMs =
             maquinaDoc.data()?.atualizadoEm?.toMillis?.() || 0;
+          if (
+            atualizadoEmMs === 0 &&
+            seriesPorMaquina.has(chave) &&
+            catSnapshot.metadata.hasPendingWrites
+          ) {
+            continue;
+          }
           const timestampEmCache = timestampsMaquinas.get(chave) || 0;
           const jaTemEmCache =
             seriesPorMaquina.has(chave) &&
@@ -816,6 +900,7 @@ export async function apagarSerieTreino(
   }
 
   if (String(serieId).startsWith("local_")) {
+    idsLocalCancelados.add(serieId);
     const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
     const novaFila = filaAtual.filter((item) => item.id !== serieId);
     await gravarJsonStorage(chaveFilaPendente(utilizadorId), novaFila);
@@ -827,6 +912,7 @@ export async function apagarSerieTreino(
 
   const maquinaId = gerarIdMaquina(maquinaOuId);
   const chaveUnica = `${colecaoOuCategoria}_${maquinaId}_${serieId}`;
+  apagadosOtimistas.set(chaveUnica, utilizadorId);
 
   for (const [tempId, opt] of seriesOtimistas.entries()) {
     if (

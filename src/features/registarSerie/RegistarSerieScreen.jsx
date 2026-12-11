@@ -12,7 +12,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { Botao } from "../../components/Botao";
 import { Cabecalho } from "../../components/Cabecalho";
 import { Input } from "../../components/Input";
@@ -27,6 +30,7 @@ export default function RegistarSerieScreen() {
   const { categoria, exercicioId } = useLocalSearchParams();
   const router = useRouter();
   const { cores } = useTema();
+  const insets = useSafeAreaInsets();
   const estilos = useMemo(() => criarEstilos(cores), [cores]);
   const scrollEvolucaoRef = useRef(null);
   const {
@@ -81,18 +85,6 @@ export default function RegistarSerieScreen() {
             })
           }
         />
-
-        {avisoSucesso ? (
-          <View style={estilos.bannerSucesso}>
-            <Ionicons
-              name="checkmark-circle"
-              size={18}
-              color={cores.sucesso}
-              style={estilos.iconeBanner}
-            />
-            <Text style={estilos.textoBannerSucesso}>{avisoSucesso}</Text>
-          </View>
-        ) : null}
 
         <ScrollView
           contentContainerStyle={estilos.conteudoScroll}
@@ -479,6 +471,23 @@ export default function RegistarSerieScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
+      {avisoSucesso ? (
+        <View
+          pointerEvents="none"
+          style={[estilos.bannerSucessoFlutuante, { top: insets.top + 60 }]}
+        >
+          <View style={estilos.bannerSucesso}>
+            <Ionicons
+              name="checkmark-circle"
+              size={18}
+              color={cores.sucesso}
+              style={estilos.iconeBanner}
+            />
+            <Text style={estilos.textoBannerSucesso}>{avisoSucesso}</Text>
+          </View>
+        </View>
+      ) : null}
+
       <ModalEditarSerie
         visivel={Boolean(serieParaEditar)}
         serie={serieParaEditar}
@@ -512,17 +521,22 @@ function criarEstilos(CORES) {
     flex: 1,
     backgroundColor: CORES.fundo,
   },
+  bannerSucessoFlutuante: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    zIndex: 40,
+  },
   bannerSucesso: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: CORES.sucessoSuave,
     borderColor: CORES.sucesso,
     borderWidth: 1,
-    marginHorizontal: 20,
-    marginBottom: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 14,
+    ...SOMBRAS.media,
   },
   iconeBanner: {
     marginRight: 8,
