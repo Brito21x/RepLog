@@ -25,6 +25,7 @@ const PREFIXO_SERIE = {
 
 const chaveFilaPendente = (uid) => `@replog_fila_pendente_v2_${uid}`;
 const chaveFilaEdicoes = (uid) => `@replog_fila_edicoes_v1_${uid}`;
+const chaveFilaApagar = (uid) => `@replog_fila_apagar_v1_${uid}`;
 const chaveCacheLocal = (uid) => `@replog_cache_series_v2_${uid}`;
 const chaveCacheMaquinas = (uid) => `@replog_cache_maquinas_v1_${uid}`;
 
@@ -242,15 +243,19 @@ let aSincronizar = false;
 export async function sincronizarFilaPendente(utilizadorId) {
   if (!utilizadorId || aSincronizar) return 0;
 
-  const [fila, filaEdicoes] = await Promise.all([
+  const [fila, filaEdicoes, filaApagar] = await Promise.all([
     lerJsonStorage(chaveFilaPendente(utilizadorId), []),
     lerJsonStorage(chaveFilaEdicoes(utilizadorId), []),
+    lerJsonStorage(chaveFilaApagar(utilizadorId), []),
   ]);
-  if (fila.length === 0 && filaEdicoes.length === 0) return 0;
+  if (fila.length === 0 && filaEdicoes.length === 0 && filaApagar.length === 0) {
+    return 0;
+  }
 
   aSincronizar = true;
   const idsEnviados = new Set();
   const edicoesEnviadas = new Set();
+  const apagadosEnviados = new Set();
 
   try {
     for (const item of [...fila].reverse()) {
@@ -321,6 +326,41 @@ export async function sincronizarFilaPendente(utilizadorId) {
       }
     }
 
+    for (const apagar of filaApagar) {
+      try {
+        const serieDocRef = doc(
+          db,
+          "utilizadores",
+          utilizadorId,
+          apagar.colecaoPasta,
+          apagar.maquinaId,
+          "series",
+          apagar.serieId
+        );
+        await comTimeout(deleteDoc(serieDocRef), 5000);
+        const maquinaDocRef = doc(
+          db,
+          "utilizadores",
+          utilizadorId,
+          apagar.colecaoPasta,
+          apagar.maquinaId
+        );
+        await comTimeout(
+          setDoc(
+            maquinaDocRef,
+            { atualizadoEm: serverTimestamp() },
+            { merge: true }
+          ),
+          5000
+        );
+        apagadosEnviados.add(apagar.chaveUnica);
+      } catch (erro) {
+        if (erro?.code === "permission-denied") {
+          break;
+        }
+      }
+    }
+
     if (idsEnviados.size > 0) {
       const filaMaisRecente = await lerJsonStorage(
         chaveFilaPendente(utilizadorId),
@@ -343,7 +383,19 @@ export async function sincronizarFilaPendente(utilizadorId) {
       await gravarJsonStorage(chaveFilaEdicoes(utilizadorId), edicoesRestantes);
     }
 
-    const totalSincronizado = idsEnviados.size + edicoesEnviadas.size;
+    if (apagadosEnviados.size > 0) {
+      const apagarMaisRecentes = await lerJsonStorage(
+        chaveFilaApagar(utilizadorId),
+        []
+      );
+      const apagarRestantes = apagarMaisRecentes.filter(
+        (a) => !apagadosEnviados.has(a.chaveUnica)
+      );
+      await gravarJsonStorage(chaveFilaApagar(utilizadorId), apagarRestantes);
+    }
+
+    const totalSincronizado =
+      idsEnviados.size + edicoesEnviadas.size + apagadosEnviados.size;
     if (totalSincronizado > 0) {
       notificarOuvintesLocais();
     }
@@ -370,7 +422,7 @@ export function subscreverSeriesUtilizador(
   let totalMaquinasParaSync = 0;
   let maquinasConcluidasSync = 0;
   let seriesBaixadas = 0;
-  let cacheCarregada = false;
+  let promessaCache = null;
   let versaoEmissao = 0;
   let timerEmissao = null;
   let timerCache = null;
@@ -403,38 +455,41 @@ export function subscreverSeriesUtilizador(
     }, 1000);
   };
 
-  const garantirCacheCarregada = async () => {
-    if (cacheCarregada) return;
-    cacheCarregada = true;
-    const [itensCache, mapaMaquinasCache] = await Promise.all([
-      lerJsonStorage(chaveCacheLocal(utilizadorId), []),
-      lerJsonStorage(chaveCacheMaquinas(utilizadorId), {}),
-    ]);
+  const garantirCacheCarregada = () => {
+    if (promessaCache) return promessaCache;
+    promessaCache = (async () => {
+      const [itensCache, mapaMaquinasCache] = await Promise.all([
+        lerJsonStorage(chaveCacheLocal(utilizadorId), []),
+        lerJsonStorage(chaveCacheMaquinas(utilizadorId), {}),
+      ]);
 
-    for (const [chave, ms] of Object.entries(mapaMaquinasCache || {})) {
-      if (typeof ms === "number" && ms > 0) {
-        timestampsMaquinas.set(chave, ms);
+      for (const [chave, ms] of Object.entries(mapaMaquinasCache || {})) {
+        if (typeof ms === "number" && ms > 0) {
+          timestampsMaquinas.set(chave, ms);
+        }
       }
-    }
 
-    for (const item of itensCache) {
-      const colecaoPasta =
-        item.colecaoPasta || (item.partilhado ? "partilhados" : item.categoria);
-      const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
-      const chave = `${colecaoPasta}/${maquinaId}`;
-      if (!seriesPorMaquina.has(chave)) {
-        seriesPorMaquina.set(chave, []);
+      for (const item of itensCache) {
+        const colecaoPasta =
+          item.colecaoPasta || (item.partilhado ? "partilhados" : item.categoria);
+        const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
+        const chave = `${colecaoPasta}/${maquinaId}`;
+        if (!seriesPorMaquina.has(chave)) {
+          seriesPorMaquina.set(chave, []);
+        }
+        seriesPorMaquina.get(chave).push(item);
       }
-      seriesPorMaquina.get(chave).push(item);
-    }
+    })();
+    return promessaCache;
   };
 
   const emitirCombinado = async () => {
     const versaoAtual = ++versaoEmissao;
     await garantirCacheCarregada();
-    const [pendentes, edicoesPendentes] = await Promise.all([
+    const [pendentes, edicoesPendentes, apagarPendentes] = await Promise.all([
       lerJsonStorage(chaveFilaPendente(utilizadorId), []),
       lerJsonStorage(chaveFilaEdicoes(utilizadorId), []),
+      lerJsonStorage(chaveFilaApagar(utilizadorId), []),
     ]);
     if (versaoAtual !== versaoEmissao) return;
 
@@ -452,22 +507,35 @@ export function subscreverSeriesUtilizador(
     const mapaEdicoes = new Map(
       edicoesPendentes.map((e) => [e.chaveUnica, e])
     );
+    const chavesApagar = new Set(apagarPendentes.map((a) => a.chaveUnica));
 
-    const itensNuvemComEdicoes = itensNuvem.map((item) => {
-      const colecaoPasta =
-        item.colecaoPasta || (item.partilhado ? "partilhados" : item.categoria);
-      const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
-      const chaveUnica = `${colecaoPasta}_${maquinaId}_${item.id}`;
-      const edicao = mapaEdicoes.get(chaveUnica);
-      if (!edicao) return item;
-      return {
-        ...item,
-        repeticoes: edicao.repeticoes,
-        carga: edicao.carga,
-        nota: edicao.nota,
-        pendenteSincronizacao: true,
-      };
-    });
+    const aplicarEdicaoEApagar = (lista) =>
+      lista
+        .filter((item) => {
+          const colecaoPasta =
+            item.colecaoPasta ||
+            (item.partilhado ? "partilhados" : item.categoria);
+          const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
+          return !chavesApagar.has(`${colecaoPasta}_${maquinaId}_${item.id}`);
+        })
+        .map((item) => {
+          const colecaoPasta =
+            item.colecaoPasta ||
+            (item.partilhado ? "partilhados" : item.categoria);
+          const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
+          const chaveUnica = `${colecaoPasta}_${maquinaId}_${item.id}`;
+          const edicao = mapaEdicoes.get(chaveUnica);
+          if (!edicao) return item;
+          return {
+            ...item,
+            repeticoes: edicao.repeticoes,
+            carga: edicao.carga,
+            nota: edicao.nota,
+            pendenteSincronizacao: true,
+          };
+        });
+
+    const itensNuvemComEdicoes = aplicarEdicaoEApagar(itensNuvem);
 
     const timestampsNuvem = new Set(itensNuvem.map((i) => i.criadoEmMs));
     const pendentesVisiveis = pendentes
@@ -483,9 +551,10 @@ export function subscreverSeriesUtilizador(
         otimistasAtivos.push(opt);
       }
     }
+    const otimistasFiltrados = aplicarEdicaoEApagar(otimistasAtivos);
 
     const combinados = [
-      ...otimistasAtivos,
+      ...otimistasFiltrados,
       ...pendentesVisiveis,
       ...itensNuvemComEdicoes,
     ].sort((a, b) => (b.criadoEmMs || 0) - (a.criadoEmMs || 0));
@@ -550,7 +619,7 @@ export function subscreverSeriesUtilizador(
           }
 
           maquinasEmFetch.set(chave, atualizadoEmMs);
-          if (!maquinasPendentesSync.has(chave)) {
+          if (!seriesPorMaquina.has(chave) && !maquinasPendentesSync.has(chave)) {
             maquinasPendentesSync.add(chave);
             totalMaquinasParaSync += 1;
             emitirEstadoSync();
@@ -758,10 +827,22 @@ export async function apagarSerieTreino(
 
   const maquinaId = gerarIdMaquina(maquinaOuId);
   const chaveUnica = `${colecaoOuCategoria}_${maquinaId}_${serieId}`;
-  const edicoesAtuais = await lerJsonStorage(
-    chaveFilaEdicoes(utilizadorId),
-    []
-  );
+
+  for (const [tempId, opt] of seriesOtimistas.entries()) {
+    if (
+      opt.utilizadorId === utilizadorId &&
+      opt.id === serieId &&
+      (opt.maquinaId || gerarIdMaquina(opt.maquina)) === maquinaId
+    ) {
+      seriesOtimistas.delete(tempId);
+    }
+  }
+
+  const [edicoesAtuais, apagarAtuais] = await Promise.all([
+    lerJsonStorage(chaveFilaEdicoes(utilizadorId), []),
+    lerJsonStorage(chaveFilaApagar(utilizadorId), []),
+  ]);
+
   if (edicoesAtuais.some((e) => e.chaveUnica === chaveUnica)) {
     await gravarJsonStorage(
       chaveFilaEdicoes(utilizadorId),
@@ -769,27 +850,20 @@ export async function apagarSerieTreino(
     );
   }
 
-  const serieDocRef = doc(
-    db,
-    "utilizadores",
-    utilizadorId,
-    colecaoOuCategoria,
-    maquinaId,
-    "series",
-    serieId
-  );
-  await deleteDoc(serieDocRef);
+  const jaNaFila = apagarAtuais.some((a) => a.chaveUnica === chaveUnica);
+  if (!jaNaFila) {
+    await gravarJsonStorage(chaveFilaApagar(utilizadorId), [
+      ...apagarAtuais,
+      {
+        chaveUnica,
+        serieId,
+        colecaoPasta: colecaoOuCategoria,
+        maquinaId,
+        apagadoEmMs: Date.now(),
+      },
+    ]);
+  }
 
-  const maquinaDocRef = doc(
-    db,
-    "utilizadores",
-    utilizadorId,
-    colecaoOuCategoria,
-    maquinaId
-  );
-  await setDoc(
-    maquinaDocRef,
-    { atualizadoEm: serverTimestamp() },
-    { merge: true }
-  );
+  notificarOuvintesLocais();
+  sincronizarFilaPendente(utilizadorId);
 }
