@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -15,11 +15,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Botao } from "../../components/Botao";
 import { Input } from "../../components/Input";
-import { CORES, SOMBRAS } from "../../constants/tema";
+import { SOMBRAS } from "../../constants/tema";
+import { useTema } from "../../context/TemaContext";
 import { useLogin } from "./useLogin";
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { cores } = useTema();
+  const estilos = useMemo(() => criarEstilos(cores), [cores]);
   const [modalSobreVisivel, setModalSobreVisivel] = useState(false);
   const {
     email,
@@ -43,7 +46,7 @@ export default function LoginScreen() {
           <Ionicons
             name="information-circle-outline"
             size={22}
-            color={CORES.textoPrincipal}
+            color={cores.textoPrincipal}
           />
         </TouchableOpacity>
       </View>
@@ -106,8 +109,8 @@ export default function LoginScreen() {
             <Botao
               titulo="Continuar com o Google"
               icone="logo-google"
-              corFundo={CORES.superficieSuave}
-              corTexto={CORES.textoPrincipal}
+              corFundo={cores.superficieSuave}
+              corTexto={cores.textoPrincipal}
               onPress={entrarComGoogle}
               aCarregar={aAutenticarGoogle}
               desativado={aAutenticar}
@@ -174,7 +177,8 @@ export default function LoginScreen() {
   );
 }
 
-const estilos = StyleSheet.create({
+function criarEstilos(CORES) {
+  return StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -323,3 +327,4 @@ const estilos = StyleSheet.create({
     height: 48,
   },
 });
+}

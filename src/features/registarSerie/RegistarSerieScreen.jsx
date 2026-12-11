@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo, useRef } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -16,13 +17,18 @@ import { Botao } from "../../components/Botao";
 import { Cabecalho } from "../../components/Cabecalho";
 import { Input } from "../../components/Input";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
-import { CORES, SOMBRAS } from "../../constants/tema";
+import { ModalEditarSerie } from "../../components/ModalEditarSerie";
+import { SOMBRAS } from "../../constants/tema";
+import { useTema } from "../../context/TemaContext";
 import { formatarDataHora } from "../../utils/formatarData";
 import { useRegistarSerie } from "./useRegistarSerie";
 
 export default function RegistarSerieScreen() {
   const { categoria, exercicioId } = useLocalSearchParams();
   const router = useRouter();
+  const { cores } = useTema();
+  const estilos = useMemo(() => criarEstilos(cores), [cores]);
+  const scrollEvolucaoRef = useRef(null);
   const {
     painel,
     exercicio,
@@ -35,10 +41,20 @@ export default function RegistarSerieScreen() {
     aGuardar,
     avisoSucesso,
     ultimaSerie,
+    ultimasTresSeries,
     seriesHojeExercicio,
+    recordePessoal,
+    evolucaoMaquina,
+    totalPendentes,
+    aSincronizar,
+    sincronizarAgora,
     ajustarNumero,
     guardarSerie,
     repetirSerie,
+    serieParaEditar,
+    pedirEdicao,
+    cancelarEdicao,
+    confirmarEdicao,
     serieParaApagar,
     pedirRemocao,
     cancelarRemocao,
@@ -71,7 +87,7 @@ export default function RegistarSerieScreen() {
             <Ionicons
               name="checkmark-circle"
               size={18}
-              color={CORES.sucesso}
+              color={cores.sucesso}
               style={estilos.iconeBanner}
             />
             <Text style={estilos.textoBannerSucesso}>{avisoSucesso}</Text>
@@ -102,6 +118,56 @@ export default function RegistarSerieScreen() {
                     reps)
                   </Text>
                 ) : null}
+                {recordePessoal ? (
+                  <View style={estilos.badgePR}>
+                    <Ionicons
+                      name="trophy-outline"
+                      size={13}
+                      color={cores.textoSecundario}
+                    />
+                    <Text style={estilos.textoBadgePR}>
+                      PR:{" "}
+                      {Number(recordePessoal.carga) > 0
+                        ? `${recordePessoal.carga} kg × ${recordePessoal.repeticoes}`
+                        : `${recordePessoal.repeticoes} reps`}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
+          {ultimasTresSeries.length > 0 ? (
+            <View style={estilos.cartaoUltimoTreino}>
+              <View style={estilos.cabecalhoUltimoTreino}>
+                <Ionicons
+                  name="refresh-outline"
+                  size={14}
+                  color={cores.textoSecundario}
+                />
+                <Text style={estilos.tituloUltimoTreino}>
+                  Último treino (toca para copiar)
+                </Text>
+              </View>
+              <View style={estilos.linhaUltimasSeries}>
+                {ultimasTresSeries.map((s, idx) => (
+                  <TouchableOpacity
+                    key={`${s.id}_${s.criadoEmMs || idx}`}
+                    style={estilos.chipUltimaSerie}
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setRepeticoes(String(s.repeticoes));
+                      setCarga(String(s.carga));
+                    }}
+                  >
+                    <Text style={[estilos.ordemUltimaSerie, { color: painel.cor }]}>
+                      #{idx + 1}
+                    </Text>
+                    <Text style={estilos.valorUltimaSerie} numberOfLines={1}>
+                      {s.repeticoes}r • {s.carga > 0 ? `${s.carga}kg` : "BW"}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
           ) : null}
@@ -122,7 +188,7 @@ export default function RegistarSerieScreen() {
                     <Ionicons
                       name="remove"
                       size={18}
-                      color={CORES.textoPrincipal}
+                      color={cores.textoPrincipal}
                     />
                   </TouchableOpacity>
                   <TextInput
@@ -141,7 +207,7 @@ export default function RegistarSerieScreen() {
                     <Ionicons
                       name="add"
                       size={18}
-                      color={CORES.textoPrincipal}
+                      color={cores.textoPrincipal}
                     />
                   </TouchableOpacity>
                 </View>
@@ -157,7 +223,7 @@ export default function RegistarSerieScreen() {
                     <Ionicons
                       name="remove"
                       size={18}
-                      color={CORES.textoPrincipal}
+                      color={cores.textoPrincipal}
                     />
                   </TouchableOpacity>
                   <TextInput
@@ -174,7 +240,7 @@ export default function RegistarSerieScreen() {
                     <Ionicons
                       name="add"
                       size={18}
-                      color={CORES.textoPrincipal}
+                      color={cores.textoPrincipal}
                     />
                   </TouchableOpacity>
                 </View>
@@ -262,12 +328,21 @@ export default function RegistarSerieScreen() {
                       </Text>
                       <Text style={estilos.textoHoraSerie}>
                         {formatarDataHora(item.criadoEmMs || item.criadoEm)}
-                        {item.pendenteSincronizacao
-                          ? " • A aguardar internet"
-                          : ""}
                         {item.nota ? ` • ${item.nota}` : ""}
                       </Text>
                     </View>
+
+                    <TouchableOpacity
+                      style={estilos.botaoEditar}
+                      onPress={() => pedirEdicao(item)}
+                      activeOpacity={0.75}
+                    >
+                      <Ionicons
+                        name="create-outline"
+                        size={16}
+                        color={cores.textoPrincipal}
+                      />
+                    </TouchableOpacity>
 
                     <TouchableOpacity
                       style={estilos.botaoRepetir}
@@ -289,7 +364,7 @@ export default function RegistarSerieScreen() {
                       <Ionicons
                         name="trash-outline"
                         size={16}
-                        color={CORES.perigo}
+                        color={cores.perigo}
                       />
                     </TouchableOpacity>
                   </View>
@@ -297,8 +372,119 @@ export default function RegistarSerieScreen() {
               </View>
             )}
           </View>
+
+          {evolucaoMaquina.sessoes.length > 0 ? (
+            <View style={estilos.cartaoEvolucao}>
+              <View style={estilos.topoEvolucao}>
+                <View>
+                  <Text style={estilos.tituloEvolucao}>
+                    Evolução na máquina
+                  </Text>
+                  <Text style={estilos.subtituloEvolucao}>
+                    {evolucaoMaquina.sessoes.length}{" "}
+                    {evolucaoMaquina.sessoes.length === 1
+                      ? "dia registado"
+                      : "dias registados"}
+                  </Text>
+                </View>
+                {evolucaoMaquina.diferencaCarga !== null ? (
+                  <View
+                    style={[
+                      estilos.etiquetaDelta,
+                      {
+                        backgroundColor:
+                          evolucaoMaquina.diferencaCarga > 0
+                            ? cores.sucessoSuave
+                            : evolucaoMaquina.diferencaCarga < 0
+                              ? cores.perigoSuave
+                              : cores.superficieSuave,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        estilos.textoDelta,
+                        {
+                          color:
+                            evolucaoMaquina.diferencaCarga > 0
+                              ? cores.sucesso
+                              : evolucaoMaquina.diferencaCarga < 0
+                                ? cores.perigo
+                                : cores.textoSecundario,
+                        },
+                      ]}
+                    >
+                      {evolucaoMaquina.diferencaCarga > 0
+                        ? `+${evolucaoMaquina.diferencaCarga} kg`
+                        : evolucaoMaquina.diferencaCarga < 0
+                          ? `${evolucaoMaquina.diferencaCarga} kg`
+                          : "= igual à anterior"}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <ScrollView
+                ref={scrollEvolucaoRef}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={estilos.barrasEvolucao}
+                onContentSizeChange={() =>
+                  scrollEvolucaoRef.current?.scrollToEnd({ animated: false })
+                }
+              >
+                {evolucaoMaquina.sessoes.map((sessao) => (
+                  <View key={sessao.chave} style={estilos.colunaEvolucao}>
+                    <Text style={estilos.valorBarra}>
+                      {sessao.carga > 0
+                        ? `${sessao.carga}kg`
+                        : `${sessao.repeticoes}r`}
+                    </Text>
+                    <View style={estilos.trilhoBarra}>
+                      <View
+                        style={[
+                          estilos.preenchimentoBarra,
+                          {
+                            height: `${sessao.percentagem}%`,
+                            backgroundColor: painel.cor,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text style={estilos.dataBarra}>{sessao.etiqueta}</Text>
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          {totalPendentes > 0 ? (
+            <TouchableOpacity
+              style={estilos.pilulaSync}
+              onPress={sincronizarAgora}
+              activeOpacity={0.75}
+            >
+              <Ionicons
+                name={aSincronizar ? "sync-outline" : "cloud-upload-outline"}
+                size={15}
+                color={cores.aviso}
+              />
+              <Text style={estilos.textoPilulaSync}>
+                {aSincronizar
+                  ? "A sincronizar..."
+                  : `${totalPendentes} ${totalPendentes === 1 ? "série por sincronizar" : "séries por sincronizar"} • Tocar para enviar`}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <ModalEditarSerie
+        visivel={Boolean(serieParaEditar)}
+        serie={serieParaEditar}
+        aoCancelar={cancelarEdicao}
+        aoGuardar={confirmarEdicao}
+      />
 
       <ModalConfirmacao
         visivel={Boolean(serieParaApagar)}
@@ -317,7 +503,8 @@ export default function RegistarSerieScreen() {
   );
 }
 
-const estilos = StyleSheet.create({
+function criarEstilos(CORES) {
+  return StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -345,6 +532,25 @@ const estilos = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: "700",
     color: CORES.sucesso,
+  },
+  pilulaSync: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    gap: 6,
+    backgroundColor: CORES.superficie,
+    borderColor: CORES.borda,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    marginTop: 14,
+    ...SOMBRAS.suave,
+  },
+  textoPilulaSync: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: CORES.textoSecundario,
   },
   conteudoScroll: {
     paddingHorizontal: 20,
@@ -386,6 +592,51 @@ const estilos = StyleSheet.create({
   ultimoRegistoTexto: {
     marginTop: 4,
     fontSize: 12,
+    fontWeight: "700",
+    color: CORES.textoPrincipal,
+  },
+  cartaoUltimoTreino: {
+    backgroundColor: CORES.superficie,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderWidth: 1,
+    borderColor: CORES.borda,
+    marginBottom: 14,
+    ...SOMBRAS.suave,
+  },
+  cabecalhoUltimoTreino: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+  },
+  tituloUltimoTreino: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: CORES.textoSecundario,
+  },
+  linhaUltimasSeries: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  chipUltimaSerie: {
+    flex: 1,
+    backgroundColor: CORES.superficieSuave,
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: CORES.borda,
+    alignItems: "center",
+  },
+  ordemUltimaSerie: {
+    fontSize: 11,
+    fontWeight: "800",
+    marginBottom: 2,
+  },
+  valorUltimaSerie: {
+    fontSize: 12.5,
     fontWeight: "700",
     color: CORES.textoPrincipal,
   },
@@ -523,6 +774,15 @@ const estilos = StyleSheet.create({
     fontSize: 12,
     color: CORES.textoSuave,
   },
+  botaoEditar: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: CORES.superficieSuave,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 6,
+  },
   botaoRepetir: {
     width: 34,
     height: 34,
@@ -541,4 +801,97 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
     marginLeft: 6,
   },
+  badgePR: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 5,
+    marginTop: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: CORES.superficieSuave,
+    borderWidth: 1,
+    borderColor: CORES.borda,
+  },
+  textoBadgePR: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: CORES.textoPrincipal,
+  },
+  cartaoEvolucao: {
+    backgroundColor: CORES.superficie,
+    borderRadius: 20,
+    padding: 16,
+    marginTop: 18,
+    borderWidth: 1,
+    borderColor: CORES.borda,
+    ...SOMBRAS.suave,
+  },
+  topoEvolucao: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  tituloEvolucao: {
+    fontSize: 14.5,
+    fontWeight: "800",
+    color: CORES.textoPrincipal,
+  },
+  subtituloEvolucao: {
+    marginTop: 2,
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: CORES.textoSuave,
+  },
+  etiquetaDelta: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 9,
+  },
+  textoDelta: {
+    fontSize: 11.5,
+    fontWeight: "800",
+  },
+  barrasEvolucao: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    flexGrow: 1,
+    justifyContent: "flex-end",
+    height: 96,
+    gap: 12,
+    paddingHorizontal: 4,
+  },
+  colunaEvolucao: {
+    minWidth: 48,
+    alignItems: "center",
+    height: "100%",
+    justifyContent: "flex-end",
+  },
+  valorBarra: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: CORES.textoPrincipal,
+    marginBottom: 4,
+  },
+  trilhoBarra: {
+    width: 22,
+    height: 50,
+    borderRadius: 8,
+    backgroundColor: CORES.superficieSuave,
+    justifyContent: "flex-end",
+    overflow: "hidden",
+  },
+  preenchimentoBarra: {
+    width: "100%",
+    borderRadius: 8,
+  },
+  dataBarra: {
+    marginTop: 5,
+    fontSize: 10.5,
+    fontWeight: "600",
+    color: CORES.textoSuave,
+  },
 });
+}

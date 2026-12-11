@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useMemo } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,11 +13,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Botao } from "../../components/Botao";
 import { Input } from "../../components/Input";
-import { CORES, SOMBRAS } from "../../constants/tema";
+import { SOMBRAS } from "../../constants/tema";
+import { useTema } from "../../context/TemaContext";
 import { useRegisto } from "./useRegisto";
 
 export default function RegistoScreen() {
   const router = useRouter();
+  const { cores } = useTema();
+  const estilos = useMemo(() => criarEstilos(cores), [cores]);
   const {
     nome,
     setNome,
@@ -43,7 +47,11 @@ export default function RegistoScreen() {
         >
           <View style={estilos.topo}>
             <View style={estilos.emblema}>
-              <Ionicons name="person-add-outline" size={24} color="#FFFFFF" />
+              <Ionicons
+                name="person-add-outline"
+                size={24}
+                color={cores.textoPrimaria}
+              />
             </View>
             <Text style={estilos.titulo}>Criar conta</Text>
             <Text style={estilos.subtitulo}>
@@ -111,7 +119,8 @@ export default function RegistoScreen() {
   );
 }
 
-const estilos = StyleSheet.create({
+function criarEstilos(CORES) {
+  return StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -178,3 +187,4 @@ const estilos = StyleSheet.create({
     color: CORES.textoPrincipal,
   },
 });
+}

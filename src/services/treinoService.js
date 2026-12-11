@@ -6,6 +6,7 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  serverTimestamp,
   setDoc,
 } from "firebase/firestore";
 import { AppState } from "react-native";
@@ -23,7 +24,9 @@ const PREFIXO_SERIE = {
 };
 
 const chaveFilaPendente = (uid) => `@replog_fila_pendente_v2_${uid}`;
+const chaveFilaEdicoes = (uid) => `@replog_fila_edicoes_v1_${uid}`;
 const chaveCacheLocal = (uid) => `@replog_cache_series_v2_${uid}`;
+const chaveCacheMaquinas = (uid) => `@replog_cache_maquinas_v1_${uid}`;
 
 const ouvintesLocais = new Set();
 const seriesOtimistas = new Map();
@@ -176,10 +179,38 @@ async function enviarDocumentoFirestore(utilizadorId, serie, serieIdForcado) {
   const colecaoPasta = serie.colecaoPasta || serie.categoria;
   const maquinaId = serie.maquinaId || gerarIdMaquina(serie.maquina);
 
-  const [serieId] = await Promise.all([
+  const serieId =
     serieIdForcado ||
-      serie.serieNomeId ||
-      proximoIdSerie(utilizadorId, colecaoPasta, maquinaId),
+    serie.serieNomeId ||
+    (await proximoIdSerie(utilizadorId, colecaoPasta, maquinaId));
+
+  const serieDocRef = doc(
+    db,
+    "utilizadores",
+    utilizadorId,
+    colecaoPasta,
+    maquinaId,
+    "series",
+    serieId
+  );
+
+  // Grava primeiro o documento da série antes de atualizar atualizadoEm da máquina,
+  // evitando que o onSnapshot leia a subcoleção antes da nova série existir.
+  await setDoc(serieDocRef, {
+    categoria: serie.categoria,
+    colecaoPasta,
+    partilhado: Boolean(serie.partilhado),
+    maquina: serie.maquina,
+    maquinaId,
+    repeticoes: Number(serie.repeticoes),
+    carga: Number(serie.carga) || 0,
+    nota: serie.nota || "",
+    dataHora: serie.dataHora || formatarDataHora(serie.criadoEmMs),
+    criadoEmMs: serie.criadoEmMs,
+    criadoEm: Timestamp.fromMillis(serie.criadoEmMs),
+  });
+
+  await Promise.all([
     setDoc(
       utilizadorRef,
       {
@@ -203,30 +234,6 @@ async function enviarDocumentoFirestore(utilizadorId, serie, serieIdForcado) {
     ),
   ]);
 
-  const serieDocRef = doc(
-    db,
-    "utilizadores",
-    utilizadorId,
-    colecaoPasta,
-    maquinaId,
-    "series",
-    serieId
-  );
-
-  await setDoc(serieDocRef, {
-    categoria: serie.categoria,
-    colecaoPasta,
-    partilhado: Boolean(serie.partilhado),
-    maquina: serie.maquina,
-    maquinaId,
-    repeticoes: Number(serie.repeticoes),
-    carga: Number(serie.carga) || 0,
-    nota: serie.nota || "",
-    dataHora: serie.dataHora || formatarDataHora(serie.criadoEmMs),
-    criadoEmMs: serie.criadoEmMs,
-    criadoEm: Timestamp.fromMillis(serie.criadoEmMs),
-  });
-
   return serieId;
 }
 
@@ -235,20 +242,78 @@ let aSincronizar = false;
 export async function sincronizarFilaPendente(utilizadorId) {
   if (!utilizadorId || aSincronizar) return 0;
 
-  const fila = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
-  if (fila.length === 0) return 0;
+  const [fila, filaEdicoes] = await Promise.all([
+    lerJsonStorage(chaveFilaPendente(utilizadorId), []),
+    lerJsonStorage(chaveFilaEdicoes(utilizadorId), []),
+  ]);
+  if (fila.length === 0 && filaEdicoes.length === 0) return 0;
 
   aSincronizar = true;
   const idsEnviados = new Set();
+  const edicoesEnviadas = new Set();
 
   try {
     for (const item of [...fila].reverse()) {
       try {
-        await comTimeout(
+        const serieIdFinal = await comTimeout(
           enviarDocumentoFirestore(utilizadorId, item, item.serieNomeId),
           5000
         );
+        // Mantém em memória até o snapshot da nuvem confirmar a série por criadoEmMs
+        const optId = `otimista_${item.criadoEmMs}_${serieIdFinal}`;
+        seriesOtimistas.set(optId, {
+          ...item,
+          id: serieIdFinal || item.id,
+          utilizadorId,
+          pendenteSincronizacao: false,
+        });
         idsEnviados.add(item.id);
+      } catch (erro) {
+        if (erro?.code === "permission-denied") {
+          break;
+        }
+      }
+    }
+
+    for (const edicao of filaEdicoes) {
+      try {
+        const serieDocRef = doc(
+          db,
+          "utilizadores",
+          utilizadorId,
+          edicao.colecaoPasta,
+          edicao.maquinaId,
+          "series",
+          edicao.serieId
+        );
+        await comTimeout(
+          setDoc(
+            serieDocRef,
+            {
+              repeticoes: Number(edicao.repeticoes),
+              carga: Number(edicao.carga) || 0,
+              nota: edicao.nota || "",
+            },
+            { merge: true }
+          ),
+          5000
+        );
+        const maquinaDocRef = doc(
+          db,
+          "utilizadores",
+          utilizadorId,
+          edicao.colecaoPasta,
+          edicao.maquinaId
+        );
+        await comTimeout(
+          setDoc(
+            maquinaDocRef,
+            { atualizadoEm: serverTimestamp() },
+            { merge: true }
+          ),
+          5000
+        );
+        edicoesEnviadas.add(edicao.chaveUnica);
       } catch (erro) {
         if (erro?.code === "permission-denied") {
           break;
@@ -265,10 +330,25 @@ export async function sincronizarFilaPendente(utilizadorId) {
         (item) => !idsEnviados.has(item.id)
       );
       await gravarJsonStorage(chaveFilaPendente(utilizadorId), restantes);
+    }
+
+    if (edicoesEnviadas.size > 0) {
+      const edicoesMaisRecentes = await lerJsonStorage(
+        chaveFilaEdicoes(utilizadorId),
+        []
+      );
+      const edicoesRestantes = edicoesMaisRecentes.filter(
+        (e) => !edicoesEnviadas.has(e.chaveUnica)
+      );
+      await gravarJsonStorage(chaveFilaEdicoes(utilizadorId), edicoesRestantes);
+    }
+
+    const totalSincronizado = idsEnviados.size + edicoesEnviadas.size;
+    if (totalSincronizado > 0) {
       notificarOuvintesLocais();
     }
 
-    return idsEnviados.size;
+    return totalSincronizado;
   } finally {
     aSincronizar = false;
   }
@@ -277,36 +357,123 @@ export async function sincronizarFilaPendente(utilizadorId) {
 export function subscreverSeriesUtilizador(
   utilizadorId,
   aoReceberDados,
-  aoOcorrerErro
+  aoOcorrerErro,
+  aoAtualizarEstadoSync
 ) {
   if (!utilizadorId) return () => {};
 
   const seriesPorMaquina = new Map();
-  const subscricoesMaquinas = new Map();
+  const timestampsMaquinas = new Map();
+  const maquinasEmFetch = new Map();
+  const maquinasPendentesSync = new Set();
   const categoriasRecebidas = new Set();
+  let totalMaquinasParaSync = 0;
+  let maquinasConcluidasSync = 0;
+  let seriesBaixadas = 0;
+  let cacheCarregada = false;
   let versaoEmissao = 0;
+  let timerEmissao = null;
+  let timerCache = null;
+
+  const emitirEstadoSync = () => {
+    if (!aoAtualizarEstadoSync) return;
+    const ativo = maquinasPendentesSync.size > 0;
+    aoAtualizarEstadoSync({
+      aSincronizarNuvem: ativo,
+      concluidas: maquinasConcluidasSync,
+      total: totalMaquinasParaSync,
+      seriesBaixadas,
+    });
+    if (!ativo) {
+      totalMaquinasParaSync = 0;
+      maquinasConcluidasSync = 0;
+      seriesBaixadas = 0;
+    }
+  };
+
+  const agendarCacheLocal = (itensNuvem) => {
+    if (timerCache) clearTimeout(timerCache);
+    timerCache = setTimeout(() => {
+      timerCache = null;
+      gravarJsonStorage(chaveCacheLocal(utilizadorId), itensNuvem);
+      gravarJsonStorage(
+        chaveCacheMaquinas(utilizadorId),
+        Object.fromEntries(timestampsMaquinas.entries())
+      );
+    }, 1000);
+  };
+
+  const garantirCacheCarregada = async () => {
+    if (cacheCarregada) return;
+    cacheCarregada = true;
+    const [itensCache, mapaMaquinasCache] = await Promise.all([
+      lerJsonStorage(chaveCacheLocal(utilizadorId), []),
+      lerJsonStorage(chaveCacheMaquinas(utilizadorId), {}),
+    ]);
+
+    for (const [chave, ms] of Object.entries(mapaMaquinasCache || {})) {
+      if (typeof ms === "number" && ms > 0) {
+        timestampsMaquinas.set(chave, ms);
+      }
+    }
+
+    for (const item of itensCache) {
+      const colecaoPasta =
+        item.colecaoPasta || (item.partilhado ? "partilhados" : item.categoria);
+      const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
+      const chave = `${colecaoPasta}/${maquinaId}`;
+      if (!seriesPorMaquina.has(chave)) {
+        seriesPorMaquina.set(chave, []);
+      }
+      seriesPorMaquina.get(chave).push(item);
+    }
+  };
 
   const emitirCombinado = async () => {
     const versaoAtual = ++versaoEmissao;
-    const pendentes = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+    await garantirCacheCarregada();
+    const [pendentes, edicoesPendentes] = await Promise.all([
+      lerJsonStorage(chaveFilaPendente(utilizadorId), []),
+      lerJsonStorage(chaveFilaEdicoes(utilizadorId), []),
+    ]);
     if (versaoAtual !== versaoEmissao) return;
 
-    let itensNuvem = [];
+    const itensNuvem = [];
+    for (const lista of seriesPorMaquina.values()) {
+      itensNuvem.push(...lista);
+    }
 
-    if (categoriasRecebidas.size > 0) {
-      for (const lista of seriesPorMaquina.values()) {
-        itensNuvem.push(...lista);
-      }
-      if (categoriasRecebidas.size >= CATEGORIAS.length) {
-        await gravarJsonStorage(chaveCacheLocal(utilizadorId), itensNuvem);
-      }
-    } else {
-      itensNuvem = await lerJsonStorage(chaveCacheLocal(utilizadorId), []);
+    if (categoriasRecebidas.size >= CATEGORIAS.length) {
+      agendarCacheLocal(itensNuvem);
     }
 
     if (versaoAtual !== versaoEmissao) return;
 
+    const mapaEdicoes = new Map(
+      edicoesPendentes.map((e) => [e.chaveUnica, e])
+    );
+
+    const itensNuvemComEdicoes = itensNuvem.map((item) => {
+      const colecaoPasta =
+        item.colecaoPasta || (item.partilhado ? "partilhados" : item.categoria);
+      const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
+      const chaveUnica = `${colecaoPasta}_${maquinaId}_${item.id}`;
+      const edicao = mapaEdicoes.get(chaveUnica);
+      if (!edicao) return item;
+      return {
+        ...item,
+        repeticoes: edicao.repeticoes,
+        carga: edicao.carga,
+        nota: edicao.nota,
+        pendenteSincronizacao: true,
+      };
+    });
+
     const timestampsNuvem = new Set(itensNuvem.map((i) => i.criadoEmMs));
+    const pendentesVisiveis = pendentes
+      .filter((p) => !timestampsNuvem.has(p.criadoEmMs))
+      .map((p) => ({ ...p, pendenteSincronizacao: true }));
+
     const otimistasAtivos = [];
     for (const [tempId, opt] of seriesOtimistas.entries()) {
       if (opt.utilizadorId !== utilizadorId) continue;
@@ -319,11 +486,19 @@ export function subscreverSeriesUtilizador(
 
     const combinados = [
       ...otimistasAtivos,
-      ...pendentes.map((p) => ({ ...p, pendenteSincronizacao: true })),
-      ...itensNuvem,
+      ...pendentesVisiveis,
+      ...itensNuvemComEdicoes,
     ].sort((a, b) => (b.criadoEmMs || 0) - (a.criadoEmMs || 0));
 
     aoReceberDados(combinados);
+  };
+
+  const agendarEmissao = () => {
+    if (timerEmissao) clearTimeout(timerEmissao);
+    timerEmissao = setTimeout(() => {
+      timerEmissao = null;
+      emitirCombinado();
+    }, 60);
   };
 
   emitirCombinado();
@@ -349,74 +524,107 @@ export function subscreverSeriesUtilizador(
 
     return onSnapshot(
       catRef,
-      (catSnapshot) => {
+      async (catSnapshot) => {
+        await garantirCacheCarregada();
         categoriasRecebidas.add(categoria);
         const chavesAtuais = new Set();
 
-        catSnapshot.docs.forEach((maquinaDoc) => {
+        for (const maquinaDoc of catSnapshot.docs) {
           const chave = `${categoria}/${maquinaDoc.id}`;
           chavesAtuais.add(chave);
 
-          if (!subscricoesMaquinas.has(chave)) {
-            const seriesRef = collection(
-              db,
-              "utilizadores",
-              utilizadorId,
-              categoria,
-              maquinaDoc.id,
-              "series"
-            );
+          const atualizadoEmMs =
+            maquinaDoc.data()?.atualizadoEm?.toMillis?.() || 0;
+          const timestampEmCache = timestampsMaquinas.get(chave) || 0;
+          const jaTemEmCache =
+            seriesPorMaquina.has(chave) &&
+            timestampEmCache > 0 &&
+            timestampEmCache === atualizadoEmMs;
 
-            const cancelarSeries = onSnapshot(
-              seriesRef,
-              (seriesSnapshot) => {
-                const lista = seriesSnapshot.docs.map((docSnap) => ({
-                  id: docSnap.id,
-                  maquinaId: maquinaDoc.id,
-                  ...docSnap.data(),
-                  pendenteSincronizacao: false,
-                }));
-                seriesPorMaquina.set(chave, lista);
-                emitirCombinado();
-              },
-              (erro) => {
-                if (aoOcorrerErro) aoOcorrerErro(erro);
-              }
-            );
-
-            subscricoesMaquinas.set(chave, cancelarSeries);
+          if (jaTemEmCache) {
+            continue;
           }
-        });
 
-        for (const [chave, cancelar] of subscricoesMaquinas.entries()) {
+          if (maquinasEmFetch.get(chave) === atualizadoEmMs && atualizadoEmMs > 0) {
+            continue;
+          }
+
+          maquinasEmFetch.set(chave, atualizadoEmMs);
+          if (!maquinasPendentesSync.has(chave)) {
+            maquinasPendentesSync.add(chave);
+            totalMaquinasParaSync += 1;
+            emitirEstadoSync();
+          }
+          const seriesRef = collection(
+            db,
+            "utilizadores",
+            utilizadorId,
+            categoria,
+            maquinaDoc.id,
+            "series"
+          );
+
+          getDocs(seriesRef)
+            .then((seriesSnapshot) => {
+              const lista = seriesSnapshot.docs.map((docSnap) => ({
+                id: docSnap.id,
+                maquinaId: maquinaDoc.id,
+                ...docSnap.data(),
+                pendenteSincronizacao: false,
+              }));
+              seriesPorMaquina.set(chave, lista);
+              if (atualizadoEmMs > 0) {
+                timestampsMaquinas.set(chave, atualizadoEmMs);
+              }
+              if (maquinasPendentesSync.delete(chave)) {
+                maquinasConcluidasSync += 1;
+                seriesBaixadas += lista.length;
+                emitirEstadoSync();
+              }
+              agendarEmissao();
+            })
+            .catch((erro) => {
+              maquinasEmFetch.delete(chave);
+              if (maquinasPendentesSync.delete(chave)) {
+                maquinasConcluidasSync += 1;
+                emitirEstadoSync();
+              }
+              if (aoOcorrerErro) aoOcorrerErro(erro);
+            });
+        }
+
+        for (const chave of Array.from(seriesPorMaquina.keys())) {
           if (chave.startsWith(`${categoria}/`) && !chavesAtuais.has(chave)) {
-            cancelar();
-            subscricoesMaquinas.delete(chave);
             seriesPorMaquina.delete(chave);
+            timestampsMaquinas.delete(chave);
+            maquinasEmFetch.delete(chave);
           }
         }
 
-        emitirCombinado();
+        agendarEmissao();
         if (!catSnapshot.metadata.fromCache) {
           sincronizarFilaPendente(utilizadorId);
         }
       },
       (erro) => {
-        emitirCombinado();
+        agendarEmissao();
         if (aoOcorrerErro) aoOcorrerErro(erro);
       }
     );
   });
 
   return () => {
+    if (timerEmissao) clearTimeout(timerEmissao);
+    if (timerCache) clearTimeout(timerCache);
     canceladoresCategorias.forEach((cancelar) => cancelar());
-    subscricoesMaquinas.forEach((cancelar) => cancelar());
-    subscricoesMaquinas.clear();
     ouvintesLocais.delete(ouvinteLocal);
     subscricaoAppState.remove();
     clearInterval(intervaloSync);
   };
 }
+
+let filaLocalLock = Promise.resolve();
+let ultimoCriadoEmMs = 0;
 
 export async function adicionarSerieTreino(
   utilizadorId,
@@ -426,41 +634,102 @@ export async function adicionarSerieTreino(
     throw new Error("Utilizador não autenticado.");
   }
 
-  const agoraMs = Date.now();
-  const maquinaLimpa = maquina.trim();
-  const maquinaId = gerarIdMaquina(maquinaLimpa);
-  const colecaoPasta = partilhado ? "partilhados" : categoria;
+  let resultado;
+  const tarefa = filaLocalLock.then(async () => {
+    const agoraRaw = Date.now();
+    const agoraMs = agoraRaw <= ultimoCriadoEmMs ? ultimoCriadoEmMs + 1 : agoraRaw;
+    ultimoCriadoEmMs = agoraMs;
 
-  const serie = {
-    categoria,
-    colecaoPasta,
-    partilhado: Boolean(partilhado),
-    maquina: maquinaLimpa,
-    maquinaId,
-    repeticoes: Number(repeticoes),
-    carga: Number(carga) || 0,
-    nota: nota.trim(),
-    dataHora: formatarDataHora(agoraMs),
-    criadoEmMs: agoraMs,
-  };
+    const maquinaLimpa = maquina.trim();
+    const maquinaId = gerarIdMaquina(maquinaLimpa);
+    const colecaoPasta = partilhado ? "partilhados" : categoria;
 
-  const serieNomeId = await proximoIdSerieLocal(
-    utilizadorId,
-    colecaoPasta,
-    maquinaId
-  );
-  const localId = `local_${agoraMs}_${Math.random().toString(36).slice(2, 7)}`;
-  const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
-  await gravarJsonStorage(chaveFilaPendente(utilizadorId), [
-    { id: localId, serieNomeId, ...serie },
-    ...filaAtual,
-  ]);
-  notificarOuvintesLocais();
+    const serie = {
+      categoria,
+      colecaoPasta,
+      partilhado: Boolean(partilhado),
+      maquina: maquinaLimpa,
+      maquinaId,
+      repeticoes: Number(repeticoes),
+      carga: Number(carga) || 0,
+      nota: nota.trim(),
+      dataHora: formatarDataHora(agoraMs),
+      criadoEmMs: agoraMs,
+    };
+
+    const serieNomeId = await proximoIdSerieLocal(
+      utilizadorId,
+      colecaoPasta,
+      maquinaId
+    );
+    const localId = `local_${agoraMs}_${Math.random().toString(36).slice(2, 7)}`;
+    const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+    await gravarJsonStorage(chaveFilaPendente(utilizadorId), [
+      { id: localId, serieNomeId, ...serie },
+      ...filaAtual,
+    ]);
+    notificarOuvintesLocais();
+    resultado = { id: localId, sincronizado: false };
+  });
+
+  filaLocalLock = tarefa.catch(() => {});
+  await tarefa;
 
   // Tenta sincronizar em segundo plano sem bloquear a interface
   sincronizarFilaPendente(utilizadorId);
 
-  return { id: localId, sincronizado: false };
+  return resultado;
+}
+
+export async function editarSerieTreino(
+  utilizadorId,
+  serie,
+  { repeticoes, carga = 0, nota = "" }
+) {
+  if (!utilizadorId || !serie?.id) {
+    throw new Error("Série inválida para edição.");
+  }
+
+  const novasReps = Number(repeticoes);
+  const novaCarga = Number(carga) || 0;
+  const novaNota = (nota || "").trim();
+
+  if (String(serie.id).startsWith("local_")) {
+    const filaAtual = await lerJsonStorage(chaveFilaPendente(utilizadorId), []);
+    const novaFila = filaAtual.map((item) =>
+      item.id === serie.id
+        ? { ...item, repeticoes: novasReps, carga: novaCarga, nota: novaNota }
+        : item
+    );
+    await gravarJsonStorage(chaveFilaPendente(utilizadorId), novaFila);
+    notificarOuvintesLocais();
+    sincronizarFilaPendente(utilizadorId);
+    return;
+  }
+
+  const colecaoPasta =
+    serie.colecaoPasta || (serie.partilhado ? "partilhados" : serie.categoria);
+  const maquinaId = serie.maquinaId || gerarIdMaquina(serie.maquina);
+  const chaveUnica = `${colecaoPasta}_${maquinaId}_${serie.id}`;
+
+  const edicoesAtuais = await lerJsonStorage(
+    chaveFilaEdicoes(utilizadorId),
+    []
+  );
+  const filtradas = edicoesAtuais.filter((e) => e.chaveUnica !== chaveUnica);
+  filtradas.push({
+    chaveUnica,
+    serieId: serie.id,
+    colecaoPasta,
+    maquinaId,
+    repeticoes: novasReps,
+    carga: novaCarga,
+    nota: novaNota,
+    atualizadoEmMs: Date.now(),
+  });
+  await gravarJsonStorage(chaveFilaEdicoes(utilizadorId), filtradas);
+  notificarOuvintesLocais();
+  sincronizarFilaPendente(utilizadorId);
 }
 
 export async function apagarSerieTreino(
@@ -488,6 +757,18 @@ export async function apagarSerieTreino(
   if (!colecaoOuCategoria || !maquinaOuId) return;
 
   const maquinaId = gerarIdMaquina(maquinaOuId);
+  const chaveUnica = `${colecaoOuCategoria}_${maquinaId}_${serieId}`;
+  const edicoesAtuais = await lerJsonStorage(
+    chaveFilaEdicoes(utilizadorId),
+    []
+  );
+  if (edicoesAtuais.some((e) => e.chaveUnica === chaveUnica)) {
+    await gravarJsonStorage(
+      chaveFilaEdicoes(utilizadorId),
+      edicoesAtuais.filter((e) => e.chaveUnica !== chaveUnica)
+    );
+  }
+
   const serieDocRef = doc(
     db,
     "utilizadores",
@@ -498,4 +779,17 @@ export async function apagarSerieTreino(
     serieId
   );
   await deleteDoc(serieDocRef);
+
+  const maquinaDocRef = doc(
+    db,
+    "utilizadores",
+    utilizadorId,
+    colecaoOuCategoria,
+    maquinaId
+  );
+  await setDoc(
+    maquinaDocRef,
+    { atualizadoEm: serverTimestamp() },
+    { merge: true }
+  );
 }

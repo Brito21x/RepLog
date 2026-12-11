@@ -8,17 +8,21 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { CORES } from "../constants/tema";
+import { BannerSyncNuvem } from "../components/BannerSyncNuvem";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { AuthProvider, useAuth } from "../context/AuthContext";
+import { SeriesProvider } from "../context/SeriesContext";
+import { TemaProvider, useTema } from "../context/TemaContext";
 
 function NavegadorRaiz() {
   const { utilizador, aCarregar } = useAuth();
+  const { cores, modoEscuro, temaCarregado } = useTema();
   const segmentos = useSegments();
   const router = useRouter();
   const estadoNavegacao = useRootNavigationState();
 
   useEffect(() => {
-    if (aCarregar || !estadoNavegacao?.key) return;
+    if (aCarregar || !temaCarregado || !estadoNavegacao?.key) return;
 
     const emRotaAutenticacao =
       segmentos[0] === "login" || segmentos[0] === "registo";
@@ -28,34 +32,45 @@ function NavegadorRaiz() {
     } else if (utilizador && emRotaAutenticacao) {
       router.replace("/");
     }
-  }, [utilizador, aCarregar, segmentos, router, estadoNavegacao?.key]);
+  }, [utilizador, aCarregar, temaCarregado, segmentos, router, estadoNavegacao?.key]);
 
-  if (aCarregar) {
+  if (aCarregar || !temaCarregado) {
     return (
-      <View style={estilos.aCarregarContainer}>
-        <ActivityIndicator size="large" color={CORES.primaria} />
+      <View
+        style={[estilos.aCarregarContainer, { backgroundColor: cores.fundo }]}
+      >
+        <ActivityIndicator size="large" color={cores.primaria} />
       </View>
     );
   }
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: CORES.fundo },
-        animation: "slide_from_right",
-      }}
-    />
+    <>
+      <StatusBar style={modoEscuro ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: cores.fundo },
+          animation: "slide_from_right",
+        }}
+      />
+      <BannerSyncNuvem />
+    </>
   );
 }
 
 export default function LayoutRaiz() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <StatusBar style="dark" />
-        <NavegadorRaiz />
-      </AuthProvider>
+      <TemaProvider>
+        <AuthProvider>
+          <SeriesProvider>
+            <ErrorBoundary>
+              <NavegadorRaiz />
+            </ErrorBoundary>
+          </SeriesProvider>
+        </AuthProvider>
+      </TemaProvider>
     </SafeAreaProvider>
   );
 }
@@ -63,7 +78,6 @@ export default function LayoutRaiz() {
 const estilos = StyleSheet.create({
   aCarregarContainer: {
     flex: 1,
-    backgroundColor: CORES.fundo,
     alignItems: "center",
     justifyContent: "center",
   },

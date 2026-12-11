@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo } from "react";
 import {
   Image,
   ScrollView,
@@ -10,12 +11,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cabecalho } from "../../components/Cabecalho";
-import { CORES, SOMBRAS } from "../../constants/tema";
+import { SOMBRAS } from "../../constants/tema";
+import { useTema } from "../../context/TemaContext";
 import { useListaExercicios } from "./useListaExercicios";
 
 export default function ListaExerciciosScreen() {
   const { categoria } = useLocalSearchParams();
   const router = useRouter();
+  const { cores } = useTema();
+  const estilos = useMemo(() => criarEstilos(cores), [cores]);
   const { painel, contagemHojePorExercicio } = useListaExercicios(categoria);
 
   return (
@@ -83,7 +87,7 @@ export default function ListaExerciciosScreen() {
                   <Ionicons
                     name="chevron-forward"
                     size={20}
-                    color={CORES.textoSuave}
+                    color={cores.textoSuave}
                   />
                 )}
               </TouchableOpacity>
@@ -95,7 +99,8 @@ export default function ListaExerciciosScreen() {
   );
 }
 
-const estilos = StyleSheet.create({
+function criarEstilos(CORES) {
+  return StyleSheet.create({
   contentor: {
     flex: 1,
     backgroundColor: CORES.fundo,
@@ -163,3 +168,4 @@ const estilos = StyleSheet.create({
     fontWeight: "800",
   },
 });
+}

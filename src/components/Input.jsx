@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { CORES } from "../constants/tema";
+import { useTema } from "../context/TemaContext";
 
 export function Input({
   etiqueta,
@@ -20,23 +20,33 @@ export function Input({
   estiloInput,
   ...rest
 }) {
+  const { cores } = useTema();
   const [mostrarTexto, setMostrarTexto] = useState(false);
   const ocultar = secureTextEntry && !mostrarTexto;
 
   return (
     <View style={[estilos.contentor, estiloContainer]}>
-      {etiqueta ? <Text style={estilos.etiqueta}>{etiqueta}</Text> : null}
+      {etiqueta ? (
+        <Text style={[estilos.etiqueta, { color: cores.textoPrincipal }]}>
+          {etiqueta}
+        </Text>
+      ) : null}
       <View style={estilos.caixaInput}>
         <TextInput
           style={[
             estilos.input,
+            {
+              backgroundColor: cores.superficieSuave,
+              color: cores.textoPrincipal,
+              borderColor: cores.borda,
+            },
             secureTextEntry && estilos.inputComIcone,
             estiloInput,
           ]}
           value={valor}
           onChangeText={aoAlterarTexto}
           placeholder={placeholder}
-          placeholderTextColor={CORES.textoSuave}
+          placeholderTextColor={cores.textoSuave}
           keyboardType={tipoTeclado}
           secureTextEntry={ocultar}
           {...rest}
@@ -50,7 +60,7 @@ export function Input({
             <Ionicons
               name={mostrarTexto ? "eye-off-outline" : "eye-outline"}
               size={20}
-              color={CORES.textoSecundario}
+              color={cores.textoSecundario}
             />
           </TouchableOpacity>
         ) : null}
@@ -66,7 +76,6 @@ const estilos = StyleSheet.create({
   etiqueta: {
     fontSize: 13,
     fontWeight: "700",
-    color: CORES.textoPrincipal,
     marginBottom: 6,
     marginTop: 10,
   },
@@ -75,14 +84,11 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
   },
   input: {
-    backgroundColor: CORES.superficieSuave,
     borderRadius: 14,
     paddingHorizontal: 14,
     height: 48,
     fontSize: 15,
-    color: CORES.textoPrincipal,
     borderWidth: 1,
-    borderColor: CORES.borda,
   },
   inputComIcone: {
     paddingRight: 46,

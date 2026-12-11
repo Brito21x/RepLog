@@ -1,29 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { Alert } from "react-native";
+import { useMemo } from "react";
 import { obterPainelPorId } from "../../constants/treinos";
-import { useAuth } from "../../context/AuthContext";
-import {
-  subscreverSeriesUtilizador,
-  traduzirErroFirestore,
-} from "../../services/treinoService";
+import { useSeries } from "../../context/SeriesContext";
 import { eHoje } from "../../utils/formatarData";
 
 export function useListaExercicios(categoria) {
-  const { utilizador } = useAuth();
   const painel = obterPainelPorId(categoria);
-  const [series, setSeries] = useState([]);
-
-  useEffect(() => {
-    if (!utilizador?.uid) return;
-    const cancelar = subscreverSeriesUtilizador(
-      utilizador.uid,
-      setSeries,
-      (erro) => {
-        Alert.alert("Erro de ligação", traduzirErroFirestore(erro));
-      }
-    );
-    return cancelar;
-  }, [utilizador?.uid]);
+  const { series } = useSeries();
 
   const contagemHojePorExercicio = useMemo(() => {
     const mapa = {};

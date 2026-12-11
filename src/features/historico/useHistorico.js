@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert } from "react-native";
 import { CORES } from "../../constants/tema";
 import { PAINEIS_TREINO } from "../../constants/treinos";
 import { useAuth } from "../../context/AuthContext";
+import { useSeries } from "../../context/SeriesContext";
 import {
   apagarSerieTreino,
-  subscreverSeriesUtilizador,
+  editarSerieTreino,
+  sincronizarFilaPendente,
   traduzirErroFirestore,
 } from "../../services/treinoService";
 import { formatarChaveDia } from "../../utils/formatarData";
@@ -13,8 +15,10 @@ import { formatarChaveDia } from "../../utils/formatarData";
 export function useHistorico(categoriaInicial, maquinaInicial) {
   const { utilizador } = useAuth();
 
-  const [series, setSeries] = useState([]);
+  const { series } = useSeries();
   const [serieParaApagar, setSerieParaApagar] = useState(null);
+  const [serieParaEditar, setSerieParaEditar] = useState(null);
+  const [aSincronizar, setASincronizar] = useState(false);
   const [filtroSelecionado, setFiltroSelecionado] = useState(
     maquinaInicial
       ? "todos"
@@ -25,18 +29,6 @@ export function useHistorico(categoriaInicial, maquinaInicial) {
   const [filtroMaquina, setFiltroMaquina] = useState(
     typeof maquinaInicial === "string" ? maquinaInicial : ""
   );
-
-  useEffect(() => {
-    if (!utilizador?.uid) return;
-    const cancelar = subscreverSeriesUtilizador(
-      utilizador.uid,
-      setSeries,
-      (erro) => {
-        Alert.alert("Erro de ligação", traduzirErroFirestore(erro));
-      }
-    );
-    return cancelar;
-  }, [utilizador?.uid]);
 
   const seriesFiltradas = useMemo(() => {
     return series.filter((s) => {
@@ -64,6 +56,49 @@ export function useHistorico(categoriaInicial, maquinaInicial) {
     }
     return Array.from(mapa.entries());
   }, [seriesFiltradas]);
+
+  const totalPendentes = useMemo(
+    () => series.filter((s) => s.pendenteSincronizacao).length,
+    [series]
+  );
+
+  const sincronizarAgora = async () => {
+    if (!utilizador?.uid || aSincronizar) return;
+    setASincronizar(true);
+    try {
+      await sincronizarFilaPendente(utilizador.uid);
+    } finally {
+      setASincronizar(false);
+    }
+  };
+
+  const pedirEdicao = (item) => setSerieParaEditar(item);
+  const cancelarEdicao = () => setSerieParaEditar(null);
+  const confirmarEdicao = async ({ repeticoes, carga, nota }) => {
+    if (!serieParaEditar || !utilizador?.uid) return;
+    const repsNumerico = Number(String(repeticoes).trim());
+    const cargaNumerica = parseFloat(String(carga).replace(",", ".")) || 0;
+
+    if (!Number.isInteger(repsNumerico) || repsNumerico <= 0) {
+      Alert.alert(
+        "Repetições inválidas",
+        "Insere um número inteiro de repetições superior a 0."
+      );
+      return;
+    }
+
+    const alvo = serieParaEditar;
+    setSerieParaEditar(null);
+    try {
+      await editarSerieTreino(utilizador.uid, alvo, {
+        repeticoes: repsNumerico,
+        carga: cargaNumerica,
+        nota,
+      });
+    } catch (erro) {
+      Alert.alert("Erro ao editar", traduzirErroFirestore(erro));
+    }
+  };
 
   const pedirRemocao = (item) => setSerieParaApagar(item);
   const cancelarRemocao = () => setSerieParaApagar(null);
@@ -96,6 +131,13 @@ export function useHistorico(categoriaInicial, maquinaInicial) {
     filtroMaquina,
     limparFiltroMaquina: () => setFiltroMaquina(""),
     agrupadasPorDia,
+    totalPendentes,
+    aSincronizar,
+    sincronizarAgora,
+    serieParaEditar,
+    pedirEdicao,
+    cancelarEdicao,
+    confirmarEdicao,
     serieParaApagar,
     pedirRemocao,
     cancelarRemocao,

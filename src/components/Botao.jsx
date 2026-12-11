@@ -6,22 +6,27 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { CORES, SOMBRAS } from "../constants/tema";
+import { useTema } from "../context/TemaContext";
 
 export function Botao({
   titulo,
   onPress,
   icone,
-  corFundo = CORES.primaria,
-  corTexto = CORES.textoPrimaria,
+  corFundo,
+  corTexto,
   aCarregar = false,
   desativado = false,
   estilo,
 }) {
+  const { cores } = useTema();
+  const fundoFinal = corFundo ?? cores.primaria;
+  const textoFinal = corTexto ?? cores.textoPrimaria;
+
   return (
     <TouchableOpacity
       style={[
         estilos.botao,
-        { backgroundColor: corFundo },
+        { backgroundColor: fundoFinal },
         (desativado || aCarregar) && estilos.desativado,
         estilo,
       ]}
@@ -30,18 +35,18 @@ export function Botao({
       activeOpacity={0.85}
     >
       {aCarregar ? (
-        <ActivityIndicator color={corTexto} />
+        <ActivityIndicator color={textoFinal} />
       ) : (
         <>
           {icone ? (
             <Ionicons
               name={icone}
               size={20}
-              color={corTexto}
+              color={textoFinal}
               style={estilos.icone}
             />
           ) : null}
-          <Text style={[estilos.texto, { color: corTexto }]}>{titulo}</Text>
+          <Text style={[estilos.texto, { color: textoFinal }]}>{titulo}</Text>
         </>
       )}
     </TouchableOpacity>

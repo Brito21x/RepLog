@@ -1,7 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
+import { useMemo } from "react";
 import {
   ScrollView,
+  SectionList,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,8 +12,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Cabecalho } from "../../components/Cabecalho";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
-import { CORES, SOMBRAS } from "../../constants/tema";
+import { ModalEditarSerie } from "../../components/ModalEditarSerie";
+import { SOMBRAS } from "../../constants/tema";
 import { obterPainelPorId } from "../../constants/treinos";
+import { useTema } from "../../context/TemaContext";
 import {
   formatarDataHora,
   formatarEtiquetaDia,
@@ -20,6 +24,8 @@ import { useHistorico } from "./useHistorico";
 
 export default function HistoricoScreen() {
   const { categoria, maquina } = useLocalSearchParams();
+  const { cores } = useTema();
+  const estilos = useMemo(() => criarEstilos(cores), [cores]);
   const {
     filtros,
     filtroSelecionado,
@@ -27,15 +33,51 @@ export default function HistoricoScreen() {
     filtroMaquina,
     limparFiltroMaquina,
     agrupadasPorDia,
+    totalPendentes,
+    aSincronizar,
+    sincronizarAgora,
+    serieParaEditar,
+    pedirEdicao,
+    cancelarEdicao,
+    confirmarEdicao,
     serieParaApagar,
     pedirRemocao,
     cancelarRemocao,
     confirmarRemocao,
   } = useHistorico(categoria, maquina);
 
+  const seccoes = useMemo(
+    () =>
+      agrupadasPorDia.map(([chaveDia, seriesDia]) => ({
+        title: chaveDia,
+        count: seriesDia.length,
+        data: seriesDia,
+      })),
+    [agrupadasPorDia]
+  );
+
   return (
     <SafeAreaView style={estilos.contentor}>
       <Cabecalho titulo="Histórico" />
+
+      {totalPendentes > 0 ? (
+        <TouchableOpacity
+          style={estilos.pilulaSync}
+          onPress={sincronizarAgora}
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name={aSincronizar ? "sync-outline" : "cloud-upload-outline"}
+            size={15}
+            color={cores.aviso}
+          />
+          <Text style={estilos.textoPilulaSync}>
+            {aSincronizar
+              ? "A sincronizar..."
+              : `${totalPendentes} ${totalPendentes === 1 ? "registo por sincronizar" : "registos por sincronizar"} • Tocar para enviar`}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
 
       {filtroMaquina ? (
         <View style={estilos.bannerFiltroMaquina}>
@@ -87,16 +129,24 @@ export default function HistoricoScreen() {
         </ScrollView>
       </View>
 
-      <ScrollView
+      <SectionList
+        sections={seccoes}
+        keyExtractor={(item) =>
+          `${item.categoria}_${item.maquinaId || item.maquina}_${item.id}_${item.criadoEmMs || ""}`
+        }
         contentContainerStyle={estilos.conteudoScroll}
         showsVerticalScrollIndicator={false}
-      >
-        {agrupadasPorDia.length === 0 ? (
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={12}
+        maxToRenderPerBatch={15}
+        windowSize={5}
+        removeClippedSubviews
+        ListEmptyComponent={
           <View style={estilos.cartaoVazio}>
             <Ionicons
               name="calendar-clear-outline"
               size={32}
-              color={CORES.textoSuave}
+              color={cores.textoSuave}
             />
             <Text style={estilos.tituloVazio}>Sem treinos registados</Text>
             <Text style={estilos.descricaoVazio}>
@@ -104,94 +154,109 @@ export default function HistoricoScreen() {
               séries e máquinas.
             </Text>
           </View>
-        ) : (
-          agrupadasPorDia.map(([chaveDia, seriesDia]) => (
-            <View key={chaveDia} style={estilos.seccaoDia}>
-              <View style={estilos.cabecalhoDia}>
-                <Text style={estilos.tituloDia}>
-                  {formatarEtiquetaDia(chaveDia)}
-                </Text>
-                <Text style={estilos.contagemDia}>
-                  {seriesDia.length}{" "}
-                  {seriesDia.length === 1 ? "série" : "séries"}
-                </Text>
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={estilos.seccaoDia}>
+            <View style={estilos.cabecalhoDia}>
+              <Text style={estilos.tituloDia}>
+                {formatarEtiquetaDia(section.title)}
+              </Text>
+              <Text style={estilos.contagemDia}>
+                {section.count} {section.count === 1 ? "série" : "séries"}
+              </Text>
+            </View>
+          </View>
+        )}
+        renderItem={({ item }) => {
+          const painel = obterPainelPorId(item.categoria);
+          return (
+            <View style={estilos.cartaoHistorico}>
+              <View style={estilos.topoCartao}>
+                <View
+                  style={[
+                    estilos.emblemaCategoria,
+                    { backgroundColor: painel.corSuave },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      estilos.textoEmblemaCategoria,
+                      { color: painel.cor },
+                    ]}
+                  >
+                    {painel.titulo}
+                  </Text>
+                </View>
+                {item.dataHora ||
+                item.criadoEmMs > 0 ||
+                item.criadoEm ||
+                item.pendenteSincronizacao ? (
+                  <View style={estilos.linhaHora}>
+                    <Ionicons
+                      name="time-outline"
+                      size={13}
+                      color={cores.textoSuave}
+                    />
+                    <Text style={estilos.textoHora}>
+                      {item.dataHora ||
+                        formatarDataHora(item.criadoEmMs || item.criadoEm)}
+                      {item.pendenteSincronizacao ? " • Pendente" : ""}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
-              {seriesDia.map((item) => {
-                const painel = obterPainelPorId(item.categoria);
-                return (
-                  <View
-                    key={`${item.categoria}_${item.maquinaId || item.maquina}_${item.id}_${item.criadoEmMs || ""}`}
-                    style={estilos.cartaoHistorico}
+              <View style={estilos.corpoCartao}>
+                <View style={estilos.infoCartao}>
+                  <Text style={estilos.tituloMaquina}>{item.maquina}</Text>
+                  <Text style={estilos.textoMetricas}>
+                    {item.repeticoes} repetições{" "}
+                    {item.carga > 0
+                      ? `• ${item.carga} kg`
+                      : "• Peso corporal"}
+                  </Text>
+                  {item.nota ? (
+                    <Text style={estilos.textoNota}>{item.nota}</Text>
+                  ) : null}
+                </View>
+
+                <View style={estilos.acoesCartao}>
+                  <TouchableOpacity
+                    style={estilos.botaoEditar}
+                    onPress={() => pedirEdicao(item)}
+                    activeOpacity={0.75}
                   >
-                    <View style={estilos.topoCartao}>
-                      <View
-                        style={[
-                          estilos.emblemaCategoria,
-                          { backgroundColor: painel.corSuave },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            estilos.textoEmblemaCategoria,
-                            { color: painel.cor },
-                          ]}
-                        >
-                          {painel.titulo}
-                        </Text>
-                      </View>
-                      {item.dataHora ||
-                      item.criadoEmMs ||
-                      item.criadoEm ||
-                      item.pendenteSincronizacao ? (
-                        <View style={estilos.linhaHora}>
-                          <Ionicons
-                            name="time-outline"
-                            size={13}
-                            color={CORES.textoSuave}
-                          />
-                          <Text style={estilos.textoHora}>
-                            {item.dataHora ||
-                              formatarDataHora(item.criadoEmMs || item.criadoEm)}
-                            {item.pendenteSincronizacao ? " • Pendente" : ""}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
+                    <Ionicons
+                      name="create-outline"
+                      size={16}
+                      color={cores.textoPrincipal}
+                    />
+                  </TouchableOpacity>
 
-                    <View style={estilos.corpoCartao}>
-                      <View style={estilos.infoCartao}>
-                        <Text style={estilos.tituloMaquina}>{item.maquina}</Text>
-                        <Text style={estilos.textoMetricas}>
-                          {item.repeticoes} repetições{" "}
-                          {item.carga > 0
-                            ? `• ${item.carga} kg`
-                            : "• Peso corporal"}
-                        </Text>
-                        {item.nota ? (
-                          <Text style={estilos.textoNota}>{item.nota}</Text>
-                        ) : null}
-                      </View>
-
-                      <TouchableOpacity
-                        style={estilos.botaoApagar}
-                        onPress={() => pedirRemocao(item)}
-                        activeOpacity={0.75}
-                      >
-                        <Ionicons
-                          name="trash-outline"
-                          size={16}
-                          color={CORES.perigo}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                );
-              })}
+                  <TouchableOpacity
+                    style={estilos.botaoApagar}
+                    onPress={() => pedirRemocao(item)}
+                    activeOpacity={0.75}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={16}
+                      color={cores.perigo}
+                    />
+                  </TouchableOpacity>
+                </View>
+              </View>
             </View>
-          ))
-        )}
-      </ScrollView>
+          );
+        }}
+      />
+
+      <ModalEditarSerie
+        visivel={Boolean(serieParaEditar)}
+        serie={serieParaEditar}
+        aoCancelar={cancelarEdicao}
+        aoGuardar={confirmarEdicao}
+      />
 
       <ModalConfirmacao
         visivel={Boolean(serieParaApagar)}
@@ -210,10 +275,30 @@ export default function HistoricoScreen() {
   );
 }
 
-const estilos = StyleSheet.create({
+function criarEstilos(CORES) {
+  return StyleSheet.create({
   contentor: {
     flex: 1,
     backgroundColor: CORES.fundo,
+  },
+  pilulaSync: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    gap: 6,
+    backgroundColor: CORES.superficie,
+    borderColor: CORES.borda,
+    borderWidth: 1,
+    borderRadius: 20,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    ...SOMBRAS.suave,
+  },
+  textoPilulaSync: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: CORES.textoSecundario,
   },
   bannerFiltroMaquina: {
     flexDirection: "row",
@@ -296,7 +381,8 @@ const estilos = StyleSheet.create({
     lineHeight: 19,
   },
   seccaoDia: {
-    marginBottom: 22,
+    marginTop: 12,
+    marginBottom: 4,
   },
   cabecalhoDia: {
     flexDirection: "row",
@@ -375,6 +461,19 @@ const estilos = StyleSheet.create({
     color: CORES.textoSuave,
     fontStyle: "italic",
   },
+  acoesCartao: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  botaoEditar: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: CORES.superficieSuave,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   botaoApagar: {
     width: 36,
     height: 36,
@@ -384,3 +483,4 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
   },
 });
+}
