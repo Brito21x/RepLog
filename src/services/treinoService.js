@@ -255,6 +255,20 @@ async function enviarDocumentoFirestore(utilizadorId, serie, serieIdForcado) {
     criadoEm: Timestamp.fromMillis(serie.criadoEmMs),
   });
 
+  // Atualiza a cache em memória e o timestamp ANTES de escrever atualizadoEm na máquina,
+  // porque o onSnapshot dispara imediatamente quando maquinaDoc muda.
+  aplicarAtualizacaoCacheLocal(
+    utilizadorId,
+    `${colecaoPasta}/${maquinaId}`,
+    serie.criadoEmMs,
+    (lista) => [
+      { ...serie, id: serieId, pendenteSincronizacao: false },
+      ...lista.filter(
+        (x) => x.id !== serieId && x.criadoEmMs !== serie.criadoEmMs
+      ),
+    ]
+  );
+
   await setDoc(
     doc(db, "utilizadores", utilizadorId, colecaoPasta, maquinaId),
     {
@@ -316,21 +330,7 @@ export async function sincronizarFilaPendente(utilizadorId) {
           idsEnviados.add(item.id);
           continue;
         }
-        const colecaoPasta = item.colecaoPasta || item.categoria;
-        const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
         const idFinal = serieIdFinal || item.id;
-        // Atualiza a cache em memória e o timestamp da máquina para evitar releitura total (getDocs)
-        aplicarAtualizacaoCacheLocal(
-          utilizadorId,
-          `${colecaoPasta}/${maquinaId}`,
-          item.criadoEmMs,
-          (lista) => [
-            { ...item, id: idFinal, pendenteSincronizacao: false },
-            ...lista.filter(
-              (x) => x.id !== idFinal && x.criadoEmMs !== item.criadoEmMs
-            ),
-          ]
-        );
         // Mantém em memória até o snapshot da nuvem confirmar a série por criadoEmMs
         const optId = `otimista_${item.criadoEmMs}_${serieIdFinal}`;
         seriesOtimistas.set(optId, {
@@ -371,21 +371,6 @@ export async function sincronizarFilaPendente(utilizadorId) {
           5000
         );
         const tsEdicao = Date.now();
-        const maquinaDocRef = doc(
-          db,
-          "utilizadores",
-          utilizadorId,
-          edicao.colecaoPasta,
-          edicao.maquinaId
-        );
-        await comTimeout(
-          setDoc(
-            maquinaDocRef,
-            { atualizadoEm: Timestamp.fromMillis(tsEdicao) },
-            { merge: true }
-          ),
-          5000
-        );
         aplicarAtualizacaoCacheLocal(
           utilizadorId,
           `${edicao.colecaoPasta}/${edicao.maquinaId}`,
@@ -402,6 +387,21 @@ export async function sincronizarFilaPendente(utilizadorId) {
                   }
                 : x
             )
+        );
+        const maquinaDocRef = doc(
+          db,
+          "utilizadores",
+          utilizadorId,
+          edicao.colecaoPasta,
+          edicao.maquinaId
+        );
+        await comTimeout(
+          setDoc(
+            maquinaDocRef,
+            { atualizadoEm: Timestamp.fromMillis(tsEdicao) },
+            { merge: true }
+          ),
+          5000
         );
         edicoesEnviadas.add(edicao.chaveUnica);
       } catch (erro) {
@@ -424,6 +424,12 @@ export async function sincronizarFilaPendente(utilizadorId) {
         );
         await comTimeout(deleteDoc(serieDocRef), 12000);
         const tsApagar = Date.now();
+        aplicarAtualizacaoCacheLocal(
+          utilizadorId,
+          `${apagar.colecaoPasta}/${apagar.maquinaId}`,
+          tsApagar,
+          (lista) => lista.filter((x) => x.id !== apagar.serieId)
+        );
         const maquinaDocRef = doc(
           db,
           "utilizadores",
@@ -438,12 +444,6 @@ export async function sincronizarFilaPendente(utilizadorId) {
             { merge: true }
           ),
           12000
-        );
-        aplicarAtualizacaoCacheLocal(
-          utilizadorId,
-          `${apagar.colecaoPasta}/${apagar.maquinaId}`,
-          tsApagar,
-          (lista) => lista.filter((x) => x.id !== apagar.serieId)
         );
         apagadosOtimistas.set(apagar.chaveUnica, utilizadorId);
         apagadosEnviados.add(apagar.chaveUnica);
