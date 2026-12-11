@@ -6,7 +6,6 @@ import {
   doc,
   getDocs,
   onSnapshot,
-  serverTimestamp,
   setDoc,
 } from "firebase/firestore";
 import { AppState } from "react-native";
@@ -30,10 +29,22 @@ const chaveCacheLocal = (uid) => `@replog_cache_series_v2_${uid}`;
 const chaveCacheMaquinas = (uid) => `@replog_cache_maquinas_v1_${uid}`;
 
 const ouvintesLocais = new Set();
+const atualizadoresCache = new Set();
 const seriesOtimistas = new Map();
 const apagadosOtimistas = new Map();
 const idsLocalCancelados = new Set();
 const ultimoNumeroPorMaquina = new Map();
+
+function aplicarAtualizacaoCacheLocal(
+  utilizadorId,
+  chave,
+  atualizadoEmMs,
+  transformarLista
+) {
+  for (const fn of atualizadoresCache) {
+    fn(utilizadorId, chave, atualizadoEmMs, transformarLista);
+  }
+}
 
 function notificarOuvintesLocais() {
   for (const fn of ouvintesLocais) {
@@ -210,8 +221,6 @@ async function proximoIdSerie(utilizadorId, colecaoPasta, maquinaId) {
 }
 
 async function enviarDocumentoFirestore(utilizadorId, serie, serieIdForcado) {
-  const userAtual = auth.currentUser;
-  const utilizadorRef = doc(db, "utilizadores", utilizadorId);
   const colecaoPasta = serie.colecaoPasta || serie.categoria;
   const maquinaId = serie.maquinaId || gerarIdMaquina(serie.maquina);
 
@@ -246,29 +255,16 @@ async function enviarDocumentoFirestore(utilizadorId, serie, serieIdForcado) {
     criadoEm: Timestamp.fromMillis(serie.criadoEmMs),
   });
 
-  await Promise.all([
-    setDoc(
-      utilizadorRef,
-      {
-        nome:
-          userAtual?.displayName ||
-          (userAtual?.email ? userAtual.email.split("@")[0] : "Atleta"),
-        email: userAtual?.email || "",
-        atualizadoEm: Timestamp.fromMillis(serie.criadoEmMs),
-      },
-      { merge: true }
-    ),
-    setDoc(
-      doc(db, "utilizadores", utilizadorId, colecaoPasta, maquinaId),
-      {
-        maquina: serie.maquina,
-        categoria: serie.categoria,
-        partilhado: Boolean(serie.partilhado),
-        atualizadoEm: Timestamp.fromMillis(serie.criadoEmMs),
-      },
-      { merge: true }
-    ),
-  ]);
+  await setDoc(
+    doc(db, "utilizadores", utilizadorId, colecaoPasta, maquinaId),
+    {
+      maquina: serie.maquina,
+      categoria: serie.categoria,
+      partilhado: Boolean(serie.partilhado),
+      atualizadoEm: Timestamp.fromMillis(serie.criadoEmMs),
+    },
+    { merge: true }
+  );
 
   return serieId;
 }
@@ -320,11 +316,26 @@ export async function sincronizarFilaPendente(utilizadorId) {
           idsEnviados.add(item.id);
           continue;
         }
+        const colecaoPasta = item.colecaoPasta || item.categoria;
+        const maquinaId = item.maquinaId || gerarIdMaquina(item.maquina);
+        const idFinal = serieIdFinal || item.id;
+        // Atualiza a cache em memória e o timestamp da máquina para evitar releitura total (getDocs)
+        aplicarAtualizacaoCacheLocal(
+          utilizadorId,
+          `${colecaoPasta}/${maquinaId}`,
+          item.criadoEmMs,
+          (lista) => [
+            { ...item, id: idFinal, pendenteSincronizacao: false },
+            ...lista.filter(
+              (x) => x.id !== idFinal && x.criadoEmMs !== item.criadoEmMs
+            ),
+          ]
+        );
         // Mantém em memória até o snapshot da nuvem confirmar a série por criadoEmMs
         const optId = `otimista_${item.criadoEmMs}_${serieIdFinal}`;
         seriesOtimistas.set(optId, {
           ...item,
-          id: serieIdFinal || item.id,
+          id: idFinal,
           utilizadorId,
           pendenteSincronizacao: false,
         });
@@ -359,6 +370,7 @@ export async function sincronizarFilaPendente(utilizadorId) {
           ),
           5000
         );
+        const tsEdicao = Date.now();
         const maquinaDocRef = doc(
           db,
           "utilizadores",
@@ -369,10 +381,27 @@ export async function sincronizarFilaPendente(utilizadorId) {
         await comTimeout(
           setDoc(
             maquinaDocRef,
-            { atualizadoEm: serverTimestamp() },
+            { atualizadoEm: Timestamp.fromMillis(tsEdicao) },
             { merge: true }
           ),
           5000
+        );
+        aplicarAtualizacaoCacheLocal(
+          utilizadorId,
+          `${edicao.colecaoPasta}/${edicao.maquinaId}`,
+          tsEdicao,
+          (lista) =>
+            lista.map((x) =>
+              x.id === edicao.serieId
+                ? {
+                    ...x,
+                    repeticoes: Number(edicao.repeticoes),
+                    carga: Number(edicao.carga) || 0,
+                    nota: edicao.nota || "",
+                    pendenteSincronizacao: false,
+                  }
+                : x
+            )
         );
         edicoesEnviadas.add(edicao.chaveUnica);
       } catch (erro) {
@@ -394,6 +423,7 @@ export async function sincronizarFilaPendente(utilizadorId) {
           apagar.serieId
         );
         await comTimeout(deleteDoc(serieDocRef), 12000);
+        const tsApagar = Date.now();
         const maquinaDocRef = doc(
           db,
           "utilizadores",
@@ -404,10 +434,16 @@ export async function sincronizarFilaPendente(utilizadorId) {
         await comTimeout(
           setDoc(
             maquinaDocRef,
-            { atualizadoEm: serverTimestamp() },
+            { atualizadoEm: Timestamp.fromMillis(tsApagar) },
             { merge: true }
           ),
           12000
+        );
+        aplicarAtualizacaoCacheLocal(
+          utilizadorId,
+          `${apagar.colecaoPasta}/${apagar.maquinaId}`,
+          tsApagar,
+          (lista) => lista.filter((x) => x.id !== apagar.serieId)
         );
         apagadosOtimistas.set(apagar.chaveUnica, utilizadorId);
         apagadosEnviados.add(apagar.chaveUnica);
@@ -655,6 +691,17 @@ export function subscreverSeriesUtilizador(
   };
   ouvintesLocais.add(ouvinteLocal);
 
+  const atualizadorLocal = (uid, chave, atualizadoEmMs, transformarLista) => {
+    if (uid !== utilizadorId) return;
+    if (seriesPorMaquina.has(chave)) {
+      seriesPorMaquina.set(chave, transformarLista(seriesPorMaquina.get(chave)));
+      if (atualizadoEmMs > 0) {
+        timestampsMaquinas.set(chave, atualizadoEmMs);
+      }
+    }
+  };
+  atualizadoresCache.add(atualizadorLocal);
+
   const subscricaoAppState = AppState.addEventListener("change", (estado) => {
     if (estado === "active") {
       sincronizarFilaPendente(utilizadorId);
@@ -771,6 +818,7 @@ export function subscreverSeriesUtilizador(
     if (timerCache) clearTimeout(timerCache);
     canceladoresCategorias.forEach((cancelar) => cancelar());
     ouvintesLocais.delete(ouvinteLocal);
+    atualizadoresCache.delete(atualizadorLocal);
     subscricaoAppState.remove();
     clearInterval(intervaloSync);
   };
