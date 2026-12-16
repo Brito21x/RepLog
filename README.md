@@ -3,7 +3,7 @@
   <h1>RepLog</h1>
   <p>
     <strong>Offline-First React Native Workout Tracker</strong><br />
-    Built with <strong>React Native</strong> and <strong>Expo</strong> for structured <strong>Push / Pull / Legs / Upper Body</strong> strength training, featuring instant local persistence, Cloud Firestore sync, Personal Records (PRs), and per-machine progression analytics.
+    Built with <strong>React Native</strong> and <strong>Expo</strong> for fast, no-nonsense logging of sets, reps, and weights across a <strong>Push / Pull / Legs / Upper Body</strong> split.
   </p>
 
   <p>
@@ -16,30 +16,44 @@
 
 ---
 
+## Why I Built RepLog
+
+Most fitness apps on the market are overengineered for what actually matters on the gym floor. Instead of letting you log a set in two seconds, they bury simple weight tracking under paywalls, social feeds, ads, mandatory rest-timer popups, complex routine builders, and slow cloud-dependent screens that stall whenever gym Wi-Fi or mobile signal drops.
+
+Because of that lack of truly simple, fast, and lightweight apps to jot down sets and weights, many lifters—myself included—end up using plain note-taking apps (like Samsung Notes) just to keep things immediate.
+
+**RepLog** was created to bridge that exact gap: **the raw speed and simplicity of a notepad, combined with the structure and insights of a dedicated React Native fitness tracker.**
+
+- **Zero clutter, zero friction:** Open a training day, tap the exercise, adjust reps/weight with `+` / `-` steppers, and log—no multi-step wizards or bloated menus.
+- **Instant recall of your last session:** See your last 3 sets right at the top of the screen and copy them with a single tap so you always know what weight you left off at.
+- **Built for real gym conditions:** Works seamlessly offline in basements or dead zones, then syncs quietly in the background when connectivity returns.
+
+---
+
 ## Overview
 
-**RepLog** is a **React Native** mobile application engineered for fast, distraction-free set logging in the gym—even with zero network connectivity. Built on an **offline-first architecture** powered by `AsyncStorage` and **Cloud Firestore**, every logged, edited, or deleted set is persisted locally in real time and reconciled in the background with minimal read/write overhead.
+**RepLog** is a **React Native** mobile application engineered around an **offline-first architecture** powered by `AsyncStorage` and **Cloud Firestore**. Every logged, repeated, edited, or deleted set is written locally first for immediate UI feedback and persisted across app restarts, then synchronized asynchronously with Firebase using per-machine timestamp caching to keep Firestore reads and writes minimal.
 
 ---
 
 ## Key Features
 
-- **Structured Training Split (PPL + Upper):** Dedicated **Push**, **Pull**, **Legs**, and **Upper Body** views with global exercise search and shared exercise tracking across training days (*Lateral Pulldown*, *Bicep Curl*, *Rear Delt Fly*, *Incline Dumbbell Press*, and *Tricep Pushdown*).
-- **Offline-First Sync Engine:**
-  - Full offline support for creating, repeating, editing, and deleting sets via persistent local queues.
-  - Automatic background synchronization on app launch, foreground resume, and manual sync triggers.
-  - Per-machine timestamp caching (`atualizadoEm`) to prevent redundant Firestore collection reads.
-- **Fast Set Logging & Last-Session Recall:**
-  - Ergonomic `+` / `-` steppers for reps and load (kg) with optional set notes.
-  - One-tap **Last Workout** preview displaying the last 3 sets for quick weight/rep recall.
-  - Non-intrusive floating confirmation toast and double-tap protection.
-- **Personal Records (PRs) & Progression Charts:**
-  - Automatic all-time PR detection per exercise.
-  - Machine progression chart tracking peak daily weight across all recorded sessions.
-- **Complete Training History:** Chronological daily log with category filters (`All`, `Push`, `Pull`, `Legs`, `Upper Body`), inline editing, and deletion.
-- **Exercise Illustrations (RepDB):** Integrated exercise dataset with local image caching.
-- **Persistent Light & Dark Themes:** Smooth theme switching persisted across app restarts.
-- **Native Auth & OTA Updates:** Email/password authentication, native Google Sign-In, and in-app OTA update checks via **EAS Updates**.
+- **Structured Training Split (PPL + Upper):** Dedicated **Push**, **Pull**, **Legs**, and **Upper Body** dashboards with global exercise search, daily completed-set badges, and shared exercise tracking across training days (*Lateral Pulldown*, *Bicep Curl*, *Rear Delt Fly*, *Incline Dumbbell Press*, and *Tricep Pushdown*).
+- **True Offline-First Sync Engine:**
+  - Full offline support for **creating**, **repeating**, **editing**, and **deleting** sets via persistent local queues (`@replog_fila_pendente_v2`, `@replog_fila_edicoes_v1`, `@replog_fila_apagar_v1`).
+  - Automatic background reconciliation on app startup, foreground resume (`AppState`), periodic intervals, and manual sync triggers.
+  - Per-machine `atualizadoEm` timestamp caching so unchanged exercises require **0 Firestore series reads** on subsequent launches.
+- **Fast Set Logging & Last-Workout Recall:**
+  - Ergonomic `+` / `-` steppers for repetitions and load (kg), plus an optional note field.
+  - **Last Workout** quick-copy strip displaying the last 3 sets of the previous session.
+  - Non-intrusive floating confirmation toast and double-tap protection (`guardandoRef`) to prevent accidental duplicate sets.
+- **Personal Records (PRs) & Progression Analytics:**
+  - Automatic all-time **Personal Record (PR)** detection per machine.
+  - Interactive all-time progression chart tracking peak daily weight across every recorded session.
+- **Complete Training History:** Chronological daily log grouped by date with split filters (`All`, `Push`, `Pull`, `Legs`, `Upper Body`) and per-exercise filtering, supporting inline editing and deletion.
+- **Exercise Illustrations (RepDB):** Visual exercise previews powered by the RepDB dataset with local `AsyncStorage` caching.
+- **Persistent Light & Dark Modes:** Carefully tuned light and soft-dark themes persisted across sessions.
+- **Native Authentication & OTA Delivery:** Email/password auth, native Google Sign-In (`@react-native-google-signin/google-signin`), and in-app OTA update checks via **EAS Updates**.
 
 ---
 
@@ -78,6 +92,16 @@
 
 ---
 
+## Architecture & Offline-First Data Flow
+
+RepLog separates UI rendering from persistence and cloud synchronization inside `src/services/treinoService.js`:
+
+1. **Local-First Writes:** Every add, edit, or delete operation writes immediately to `AsyncStorage` queues and updates the in-memory state (`emitirCombinado`), keeping UI updates instantaneous regardless of network state.
+2. **Optimistic State Protection:** In-memory optimistic tracking (`seriesOtimistas`, `apagadosOtimistas`, `idsLocalCancelados`) prevents UI flickering or ghost sets while Firestore writes and `onSnapshot` listeners settle.
+3. **Quota-Friendly Cloud Sync:** Each machine document stores an `atualizadoEm` timestamp. On app launch, RepLog listens only to the 5 category collections (`push`, `pull`, `legs`, `upper`, `partilhados`) and skips downloading `series` subcollections whose cached timestamp already matches the server.
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -96,16 +120,57 @@
 
 ```text
 RepLog/
-├── assets/                     # App icon and branding assets
-├── docs/screenshots/           # Application screenshots for documentation
+├── assets/                             # App icon & branding assets (logo.png)
+├── docs/
+│   └── screenshots/                    # README UI screenshots (login, home, push, legs, log, history)
+├── app.json                            # Expo app configuration (Android package, plugins, OTA updates)
+├── eas.json                            # EAS Build & Update profiles (development, preview, production)
+├── package.json                        # Dependencies and npm scripts
 └── src/
-    ├── app/                    # Expo Router routes (_layout, index, login, registo, historico, registarSerie, listaExercicios/[categoria])
-    ├── components/             # Reusable React Native UI components (buttons, headers, inputs, modals, sync banner, error boundary)
-    ├── constants/              # Light/dark theme tokens (tema.js) and exercise catalog (treinos.js)
-    ├── context/                # Global React Context providers (AuthContext, SeriesContext, TemaContext)
-    ├── features/               # Feature-colocated screens and custom hooks (ecraInicial, listaExercicios, registarSerie, historico, login, registo)
-    ├── services/               # Firebase config, auth service, offline-first sync engine (treinoService), and RepDB client
-    └── utils/                  # Date and timestamp formatting helpers
+    ├── app/                            # Expo Router file-based navigation
+    │   ├── _layout.js                  # Root layout & global context providers
+    │   ├── index.js                    # Home route (/)
+    │   ├── login.js                    # Login route (/login)
+    │   ├── registo.js                  # Sign-up route (/registo)
+    │   ├── historico.js                # History route (/historico)
+    │   ├── registarSerie.js            # Set logging route (/registarSerie)
+    │   └── listaExercicios/
+    │       └── [categoria].js          # Dynamic workout split route (/listaExercicios/[categoria])
+    │
+    ├── features/                       # Feature-colocated screens & custom hooks
+    │   ├── ecraInicial/                # Home dashboard (EcraInicialScreen, useEcraInicial)
+    │   ├── listaExercicios/            # Exercise list & search (ListaExerciciosScreen, useListaExercicios)
+    │   ├── registarSerie/              # Set logger, PR & progression chart (RegistarSerieScreen, useRegistarSerie)
+    │   ├── historico/                  # Training history & filters (HistoricoScreen, useHistorico)
+    │   ├── login/                      # Authentication UI & logic (LoginScreen, useLogin)
+    │   └── registo/                    # Account registration UI & logic (RegistoScreen, useRegisto)
+    │
+    ├── components/                     # Shared React Native UI components
+    │   ├── BannerSyncNuvem.jsx         # Floating cloud sync progress banner
+    │   ├── Botao.jsx                   # Reusable themed button
+    │   ├── Cabecalho.jsx               # Screen header with navigation & actions
+    │   ├── ErrorBoundary.jsx           # Global render error boundary
+    │   ├── Input.jsx                   # Themed text input
+    │   ├── ModalConfirmacao.jsx        # Confirmation dialog (e.g., delete set)
+    │   └── ModalEditarSerie.jsx        # Set editing modal
+    │
+    ├── context/                        # Global React Context providers
+    │   ├── AuthContext.jsx             # Authenticated user session state
+    │   ├── SeriesContext.jsx           # Global workout sets & sync state
+    │   └── TemaContext.jsx             # Persistent light/dark theme state
+    │
+    ├── services/                       # External APIs & persistence layer
+    │   ├── firebaseConfig.js           # Firebase App, Auth & Firestore initialization
+    │   ├── authService.js              # Email/password & native Google Sign-In
+    │   ├── treinoService.js            # Offline-first storage, queues & Firestore sync engine
+    │   └── repdbService.js             # RepDB exercise illustration fetcher & cache
+    │
+    ├── constants/                      # Static configuration & design tokens
+    │   ├── tema.js                     # Light & soft-dark color palettes and shadows
+    │   └── treinos.js                  # PPL + Upper Body split, exercise order & RepDB mappings
+    │
+    └── utils/
+        └── formatarData.js             # Date, time & session key formatting helpers
 ```
 
 ---
