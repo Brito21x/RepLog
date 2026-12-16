@@ -2,125 +2,125 @@
   <img src="assets/logo.png" alt="RepLog Logo" width="96" height="96" />
   <h1>RepLog</h1>
   <p>
-    <strong>Aplicação móvel offline-first para registo de treinos de musculação</strong><br />
-    Organizada por divisão <strong>Push / Pull / Legs / Upper Body</strong>, com sincronização na nuvem, recordes pessoais e evolução por máquina.
+    <strong>Offline-First React Native Workout Tracker</strong><br />
+    Built with <strong>React Native</strong> and <strong>Expo</strong> for structured <strong>Push / Pull / Legs / Upper Body</strong> strength training, featuring instant local persistence, Cloud Firestore sync, Personal Records (PRs), and per-machine progression analytics.
   </p>
 
   <p>
+    <img src="https://img.shields.io/badge/React_Native-0.88.1-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native" />
     <img src="https://img.shields.io/badge/Expo-~58.1-000020?style=for-the-badge&logo=expo" alt="Expo" />
-    <img src="https://img.shields.io/badge/React_Native-0.88-61DAFB?style=for-the-badge&logo=react" alt="React Native" />
     <img src="https://img.shields.io/badge/Firebase-Firestore_%26_Auth-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase" />
-    <img src="https://img.shields.io/badge/Offline--First-AsyncStorage-16A34A?style=for-the-badge" alt="Offline-First" />
+    <img src="https://img.shields.io/badge/Architecture-Offline--First-16A34A?style=for-the-badge" alt="Offline-First" />
   </p>
 </div>
 
 ---
 
-## Sobre o Projeto
+## Overview
 
-O **RepLog** foi desenhado para tornar o registo de séries no ginásio rápido, limpo e fiável — mesmo sem ligação à internet. Os dados são guardados localmente em primeiro lugar (`AsyncStorage`) e sincronizados em segundo plano com a **Cloud Firestore** por utilizador, mantendo a cache local sincronizada com o mínimo de leituras e gravações.
-
----
-
-## Funcionalidades Principais
-
-- **Divisão Push / Pull / Legs / Upper Body:** 4 painéis dedicados com pesquisa global de exercícios e suporte para exercícios partilhados entre dias (como *Lateral Pulldown*, *Bicep Curl*, *Rear Delt Fly*, *Incline Dumbbell Press* e *Tricep Pushdown*).
-- **Arquitetura Offline-First:**
-  - Adicionar, repetir, editar e apagar séries funciona totalmente offline através de filas locais persistidas.
-  - Sincronização automática ao abrir a app, ao voltar ao primeiro plano ou manualmente no banner de pendências.
-  - Cache local por máquina (`atualizadoEm`) para evitar releituras desnecessárias da Firestore.
-- **Registo Rápido & Último Treino:**
-  - Controlos `+` / `-` para repetições e carga (kg) e campo opcional de nota.
-  - Pré-visualização das **últimas 3 séries** do último treino para copiar com um toque.
-  - Confirmação flutuante não intrusiva e bloqueio contra toques duplicados.
-- **Recorde Pessoal (PR) & Evolução por Máquina:**
-  - Destaque automático do PR (*Recorde Pessoal*) da máquina.
-  - Gráfico histórico *all-time* com o maior peso registado por dia de treino.
-- **Histórico Completo:** consulta cronológica agrupada por dia, filtrável por treino (`Todos`, `Push`, `Pull`, `Legs`, `Upper Body`) e por exercício, com edição e remoção direta.
-- **Ilustrações de Exercícios (RepDB):** catálogo visual integrado com cache local.
-- **Modo Claro e Modo Escuro:** alternância persistida entre sessões.
-- **Autenticação & Updates OTA:** login com E-mail/Palavra-passe ou Google Sign-In nativo, e verificação manual de atualizações via **EAS Updates**.
+**RepLog** is a **React Native** mobile application engineered for fast, distraction-free set logging in the gym—even with zero network connectivity. Built on an **offline-first architecture** powered by `AsyncStorage` and **Cloud Firestore**, every logged, edited, or deleted set is persisted locally in real time and reconciled in the background with minimal read/write overhead.
 
 ---
 
-## Capturas de Ecrã
+## Key Features
+
+- **Structured Training Split (PPL + Upper):** Dedicated **Push**, **Pull**, **Legs**, and **Upper Body** views with global exercise search and shared exercise tracking across training days (*Lateral Pulldown*, *Bicep Curl*, *Rear Delt Fly*, *Incline Dumbbell Press*, and *Tricep Pushdown*).
+- **Offline-First Sync Engine:**
+  - Full offline support for creating, repeating, editing, and deleting sets via persistent local queues.
+  - Automatic background synchronization on app launch, foreground resume, and manual sync triggers.
+  - Per-machine timestamp caching (`atualizadoEm`) to prevent redundant Firestore collection reads.
+- **Fast Set Logging & Last-Session Recall:**
+  - Ergonomic `+` / `-` steppers for reps and load (kg) with optional set notes.
+  - One-tap **Last Workout** preview displaying the last 3 sets for quick weight/rep recall.
+  - Non-intrusive floating confirmation toast and double-tap protection.
+- **Personal Records (PRs) & Progression Charts:**
+  - Automatic all-time PR detection per exercise.
+  - Machine progression chart tracking peak daily weight across all recorded sessions.
+- **Complete Training History:** Chronological daily log with category filters (`All`, `Push`, `Pull`, `Legs`, `Upper Body`), inline editing, and deletion.
+- **Exercise Illustrations (RepDB):** Integrated exercise dataset with local image caching.
+- **Persistent Light & Dark Themes:** Smooth theme switching persisted across app restarts.
+- **Native Auth & OTA Updates:** Email/password authentication, native Google Sign-In, and in-app OTA update checks via **EAS Updates**.
+
+---
+
+## Screenshots
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/login.jpg" alt="Ecrã de Login" width="220" /><br />
-      <sub><strong>Autenticação</strong><br />E-mail ou Google Sign-In</sub>
+      <img src="docs/screenshots/login.jpg" alt="Login Screen" width="220" /><br />
+      <sub><strong>Authentication</strong><br />Email & Native Google Sign-In</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/home.jpg" alt="Ecrã Principal" width="220" /><br />
-      <sub><strong>Menu Principal</strong><br />Divisão PPL + Upper, pesquisa e dark mode</sub>
+      <img src="docs/screenshots/home.jpg" alt="Home Screen" width="220" /><br />
+      <sub><strong>Home Dashboard</strong><br />PPL + Upper split, search & dark mode</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/push-exercises.jpg" alt="Lista de Exercícios Push" width="220" /><br />
-      <sub><strong>Treino Push</strong><br />Lista de exercícios com ilustrações RepDB</sub>
+      <img src="docs/screenshots/push-exercises.jpg" alt="Push Exercises" width="220" /><br />
+      <sub><strong>Push Workout</strong><br />Exercise list with RepDB illustrations</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/legs-exercises.jpg" alt="Lista de Exercícios Legs" width="220" /><br />
-      <sub><strong>Treino Legs</strong><br />Contagem de séries feitas no dia</sub>
+      <img src="docs/screenshots/legs-exercises.jpg" alt="Legs Exercises" width="220" /><br />
+      <sub><strong>Legs Workout</strong><br />Daily completed set counters</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/register-set.jpg" alt="Registo de Série" width="220" /><br />
-      <sub><strong>Registar Série</strong><br />PR, últimas 3 séries, steppers e séries de hoje</sub>
+      <img src="docs/screenshots/register-set.jpg" alt="Log Set Screen" width="220" /><br />
+      <sub><strong>Log Set</strong><br />PR badge, last 3 sets & today's log</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/history.jpg" alt="Histórico Completo" width="220" /><br />
-      <sub><strong>Histórico</strong><br />Filtros por treino, edição e remoção</sub>
+      <img src="docs/screenshots/history.jpg" alt="History Screen" width="220" /><br />
+      <sub><strong>Training History</strong><br />Split filters, inline edit & delete</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-## Stack Tecnológica
+## Tech Stack
 
-| Camada | Tecnologia |
+| Layer | Technology |
 | :--- | :--- |
-| **Framework** | Expo `~58.1.1` + React Native `0.88.1` + React `^19.3.1` |
-| **Navegação** | Expo Router `~58.0.34` (file-based routing) |
-| **Base de Dados & Auth** | Firebase `^13.4.0` (Cloud Firestore & Firebase Auth) |
-| **Login Google** | `@react-native-google-signin/google-signin` `^17.0.0` |
-| **Persistência Local** | `@react-native-async-storage/async-storage` `2.2.0` |
-| **Atualizações OTA** | `expo-updates` `~58.0.23` (EAS Update) |
-| **Ilustrações** | RepDB Exercise Dataset (com cache em AsyncStorage) |
+| **Mobile Framework** | **React Native** `0.88.1` + **React** `^19.3.1` + **Expo** `~58.1.1` |
+| **Navigation** | Expo Router `~58.0.34` (file-based routing) |
+| **Backend & Auth** | Firebase `^13.4.0` (Cloud Firestore & Firebase Authentication) |
+| **Native Google Auth** | `@react-native-google-signin/google-signin` `^17.0.0` |
+| **Local Storage** | `@react-native-async-storage/async-storage` `2.2.0` |
+| **OTA Delivery** | `expo-updates` `~58.0.23` (EAS Update) |
+| **Exercise Media** | RepDB Exercise Dataset (cached locally via `AsyncStorage`) |
 
 ---
 
-## Estrutura do Projeto
+## Project Structure
 
 ```text
 RepLog/
-├── assets/                     # Ícone e logótipo da aplicação
-├── docs/screenshots/           # Capturas de ecrã usadas no README
+├── assets/                     # App icon and branding assets
+├── docs/screenshots/           # Application screenshots for documentation
 └── src/
-    ├── app/                    # Rotas Expo Router (_layout, index, login, registo, historico, registarSerie, listaExercicios/[categoria])
-    ├── components/             # Componentes reutilizáveis (Botao, Cabecalho, Input, modais, BannerSyncNuvem, ErrorBoundary)
-    ├── constants/              # Paleta de temas (tema.js) e catálogo de treinos/exercícios (treinos.js)
-    ├── context/                # Contextos globais (AuthContext, SeriesContext, TemaContext)
-    ├── features/               # Ecrãs e hooks separados por funcionalidade (ecraInicial, listaExercicios, registarSerie, historico, login, registo)
-    ├── services/               # Firebase, autenticação, motor offline-first (treinoService) e catálogo RepDB
-    └── utils/                  # Formatação de datas e timestamps
+    ├── app/                    # Expo Router routes (_layout, index, login, registo, historico, registarSerie, listaExercicios/[categoria])
+    ├── components/             # Reusable React Native UI components (buttons, headers, inputs, modals, sync banner, error boundary)
+    ├── constants/              # Light/dark theme tokens (tema.js) and exercise catalog (treinos.js)
+    ├── context/                # Global React Context providers (AuthContext, SeriesContext, TemaContext)
+    ├── features/               # Feature-colocated screens and custom hooks (ecraInicial, listaExercicios, registarSerie, historico, login, registo)
+    ├── services/               # Firebase config, auth service, offline-first sync engine (treinoService), and RepDB client
+    └── utils/                  # Date and timestamp formatting helpers
 ```
 
 ---
 
-## Configuração e Execução Local
+## Getting Started
 
-### 1. Instalar dependências
+### 1. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 2. Configurar variáveis de ambiente (`.env`)
+### 2. Configure environment variables (`.env`)
 
-Cria um ficheiro `.env` na raiz do projeto com as credenciais do teu projeto Firebase e Google OAuth:
+Create a `.env` file in the project root with your Firebase and Google OAuth credentials:
 
 ```env
 EXPO_PUBLIC_FIREBASE_API_KEY=
@@ -133,16 +133,16 @@ EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID=
 EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=
 ```
 
-### 3. Iniciar o servidor de desenvolvimento
+### 3. Start the React Native / Expo dev server
 
 ```bash
 npx expo start
 ```
 
-### 4. Publicar atualização OTA (EAS Preview)
+### 4. Publish an OTA update (EAS Preview)
 
-No Windows PowerShell:
+On Windows PowerShell:
 
 ```powershell
-$env:EXPO_NO_TELEMETRY=1; npx eas-cli update --branch preview --environment preview --message "Mensagem da atualização"
+$env:EXPO_NO_TELEMETRY=1; npx eas-cli update --branch preview --environment preview --message "Update description"
 ```
